@@ -4,13 +4,13 @@
 
 # GoogleFindMyToolsWebUi+MQTT
 
-[![Lint and test](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/test.yml/badge.svg)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/test.yml)
-[![Docker](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/docker-publish.yml)
-[![Firmware build](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/build-firmware-zephyr.yml/badge.svg)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/build-firmware-zephyr.yml)
-[![License](https://img.shields.io/github/license/P6g9YHK6/GoogleFindMyToolsWebUi)](LICENSE)
-[![GHCR](https://img.shields.io/badge/ghcr.io-googlefindmytools-blue?logo=docker)](https://github.com/users/P6g9YHK6/packages/container/package/googlefindmytools)
-[![Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fipitio%2Fbackage%2Fraw%2Findex%2FP6g9YHK6%2FGoogleFindMyToolsWebUi%2Fgooglefindmytools.json&query=%24.downloads&logo=docker&label=pulls)](https://github.com/users/P6g9YHK6/packages/container/package/googlefindmytools)
-[![Last commit](https://img.shields.io/github/last-commit/P6g9YHK6/GoogleFindMyToolsWebUi/dev)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/commits/dev)
+[![Lint and test](https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT/actions/workflows/test.yml/badge.svg)](https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT/actions/workflows/test.yml)
+[![Docker](https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT/actions/workflows/docker-publish.yml)
+[![Firmware build](https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT/actions/workflows/build-firmware-zephyr.yml/badge.svg)](https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT/actions/workflows/build-firmware-zephyr.yml)
+[![License](https://img.shields.io/github/license/m1ckyb/GoogleFindMyToolsWebUi-MQTT)](LICENSE)
+[![GHCR](https://img.shields.io/badge/ghcr.io-googlefindmytools-blue?logo=docker)](https://github.com/users/m1ckyb/packages/container/package/googlefindmytools)
+[![Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fipitio%2Fbackage%2Fraw%2Findex%2Fm1ckyb%2FGoogleFindMyToolsWebUi-MQTT%2Fgooglefindmytools.json&query=%24.downloads&logo=docker&label=pulls)](https://github.com/users/m1ckyb/packages/container/package/googlefindmytools)
+[![Last commit](https://img.shields.io/github/last-commit/m1ckyb/GoogleFindMyToolsWebUi-MQTT/main)](https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT/commits/main)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025e8c?logo=dependabot)](.github/dependabot.yml)
 
 A self-hosted app that logs into your Google account, keeps polling your Find My Device / Find Hub trackers and Android phones, and forwards each new location to your own Traccar, Nextcloud PhoneTrack, OwnTracks Recorder or Home Assistant server, so you keep your location history on your own infrastructure instead of nowhere. One Docker container, a web UI, nothing else to run.
@@ -23,6 +23,7 @@ It's built on top of [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindM
 ## Features
 
 - **Devices page** - every tracker and phone on your account, in one list. Manual "Locate" and "Play sound" buttons for trackers, and a "Play sound" ring button for phones (Google's API this app uses cannot read a phone's location), plus whatever the last scheduled poll found. Shows last-seen time for phones and tags alike.
+- **Home Assistant MQTT integration** - auto-discover all your trackers and phones in Home Assistant via MQTT Discovery. No YAML configuration needed. Trackers get location sensors and control buttons; phones get ring controls. See [MQTT / Home Assistant](#mqtt--home-assistant) below.
 - **Stale-device alerts** - each device's card has its own Alerts section: turn on tracking, set how long is too long before it's worth a warning, and optionally repeat the alert while it stays stale. Fires through the same [Apprise](https://github.com/caronc/apprise) targets as the logging below, so a dead battery or a BLE tag that's drifted out of range shows up wherever you already watch for forwarding failures, not just as a quiet chip on the page.
 - **Scheduled forwarding, not a one-off export** - each device polls on its own cron schedule and forwards to as many destinations as you want, each with its own schedule and its own alias. Every destination is really the same generic HTTP request builder (method, URL - query string and all - headers, body, all with `{{latitude}}`-style placeholders) - Traccar, OwnTracks (Recorder or Home Assistant's OwnTracks integration), and Nextcloud PhoneTrack's OsmAnd, GpsLogger, Locus Map, uLogger, OwnTracks, and Overland-compatible log endpoints are just one-time presets that pre-fill it when you're setting up a new endpoint, so you can add a custom endpoint (a different self-hosted service, a webhook, whatever takes HTTP) without waiting on this project to add it by name.
 - **Skip pointless updates** - two independent, opt-in gates per destination: skip sending if the device hasn't moved far enough, and skip re-sending the same stale cached fix Google keeps returning. Both are local math (haversine distance), no external API calls, no extra cost.
@@ -38,7 +39,70 @@ It's built on top of [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindM
 <img width="1644" height="1280" alt="image" src="https://github.com/user-attachments/assets/f26fd1b3-a7bf-4c5b-8343-631a69918299" />
 <img width="982" height="784" alt="image" src="https://github.com/user-attachments/assets/5c609a37-4d6c-4243-9736-56bb720f22d7" />
 
+## MQTT / Home Assistant
 
+This app publishes your trackers and phones to any MQTT broker, with **automatic Home Assistant discovery** - no manual YAML, no custom integration to install.
+
+### Setup
+
+Set these environment variables in your `docker-compose.yml`:
+
+```yaml
+environment:
+  - MQTT_ENABLED=1
+  - MQTT_HOST=192.168.1.100        # your broker's IP/hostname
+  - MQTT_PORT=1883                  # default 1883
+  - MQTT_USERNAME=                  # optional
+  - MQTT_PASSWORD=                  # optional
+  - MQTT_TOPIC_PREFIX=googlefindmy  # default; used as the HA device prefix
+```
+
+Restart the container. Home Assistant will auto-discover everything.
+
+### What gets discovered
+
+**Parent WebUI device** (one per instance):
+- **WebUI** connectivity sensor - online/offline status
+- **Google account** sensor - sign-in state, email, E2E readiness, auth diagnostics
+
+**Trackers** (one HA device per tracker):
+- **Location tracker** - zone-based state (home/not_home/zone names) with GPS attributes
+- **Last location** - human-readable "lat, lon" string
+- **Last seen** - timestamp sensor
+- **Location status** - LAST_KNOWN / SEMANTIC / CROWDSOURCED
+- **Accuracy** - meters
+- **Battery** - percentage (when available)
+- **Source** - poll / locate
+- **Discarded coarse fix** - diagnostic (always "Not applicable" - this app has no accuracy gate)
+- **Locate now** button - trigger an immediate locate
+- **Play sound** / **Stop sound** buttons
+- **Poll interval** - live-adjustable number entity (seconds)
+
+**Phones and tablets** (one HA device per phone, ring-only):
+- **Play sound** / **Stop sound** buttons
+- No location tracking - Google's Spot/Nova API doesn't expose phone locations. Phones are addressable by Android ID through a separate gRPC service (`google.internal.fmd.FmdApiService`), which this app uses for ringing only.
+
+### Renaming devices
+
+Rename any device in the Forwarding Settings page. The local alias updates the HA device's display name without creating duplicate MQTT entities - topics are keyed on the stable device ID, not the name.
+
+### MQTT topics
+
+All under `{MQTT_TOPIC_PREFIX}/`:
+
+| Topic | Purpose |
+|---|---|
+| `webui/status` | WebUI online/offline (retained) |
+| `webui/google_account` | Account sensor state (retained) |
+| `webui/google_account/attributes` | Account sensor attributes (retained) |
+| `{device_id}/location` | Tracker location JSON (retained) |
+| `{device_id}/locate_now` | Locate command topic |
+| `{device_id}/play_sound` | Play sound command topic |
+| `{device_id}/stop_sound` | Stop sound command topic |
+| `{device_id}/poll_interval` | Current poll interval (number entity) |
+| `{device_id}/poll_interval/set` | Set poll interval command |
+
+Device IDs are the tracker's UUID or the phone's decimal Android ID - stable identifiers that don't change when you rename.
 
 ## Quick start
 
@@ -46,7 +110,7 @@ It's built on top of [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindM
 docker compose up -d
 ```
 
-This pulls the pre-built image from `ghcr.io/p6g9yhk6/googlefindmytools` - no local build, no Chrome install on the host. Then open `http://localhost:4321` and go to **Config** → **Sign in with Google**.
+This pulls the pre-built image from `ghcr.io/m1ckyb/googlefindmytools` - no local build, no Chrome install on the host. Then open `http://localhost:4321` and go to **Config** → **Sign in with Google**.
 
 Chrome and the Xvfb/x11vnc/noVNC stack needed for that one-time Google login aren't baked into the image - they install on demand into an in-memory directory the first time you sign in. The Config page shows live progress while this happens, and you complete the actual Google login in an embedded browser view right there on the page - no separate machine, no VNC client needed.
 
@@ -67,6 +131,12 @@ Copy `.env.example` to `.env` and fill in what you need, or pass these directly 
 
 | Variable | Default | What it does |
 |---|---|---|
+| `MQTT_ENABLED` | unset | Set to `1` to enable MQTT publishing and Home Assistant discovery. |
+| `MQTT_HOST` | unset | MQTT broker hostname or IP. Required when `MQTT_ENABLED=1`. |
+| `MQTT_PORT` | `1883` | MQTT broker port. |
+| `MQTT_USERNAME` | unset | MQTT broker username (optional). |
+| `MQTT_PASSWORD` | unset | MQTT broker password (optional). |
+| `MQTT_TOPIC_PREFIX` | `googlefindmy` | Prefix for all MQTT topics. Becomes the HA device identifier prefix. |
 | `GFMT_DATA_DIR` | `/data` (in the container) | Where all persisted state lives: device/forwarding config, credentials, location history, logs - one flat directory, just mount a volume onto it. |
 | `GFMT_FIRMWARE_DIR` | `webui/firmware/` locally, `/firmware` in the Docker image | Where the on-demand ESP-IDF toolchain and firmware-build sandboxes live - deliberately separate from `GFMT_DATA_DIR` so they never bloat your backed-up volume. Not mounted by default in Docker, so they're ephemeral unless you opt in to a `-v .../firmware:/firmware` volume (see docker-compose.yml, the Unraid template). On first startup after upgrading, anything left from before the split (the old `esp-idf/`, `esp-idf-tools/`, `firmware_builds/` under `GFMT_DATA_DIR`) is auto-moved here, so your `/data` volume sheds the multi-GB install without a fresh download. |
 | `GFMT_FIRMWARE_KEEP_BUILDS` | 5 | Max recent firmware build sandboxes to keep on disk (the rest are pruned). Combined with `GFMT_FIRMWARE_BUILD_TTL_S` for a two-pronged sweep. |
@@ -108,7 +178,7 @@ The original scripts this project is built on still work standalone, without Doc
 > Before starting, ensure Chrome and Python are up to date - if Chrome isn't current, this will not work.
 
 - Clone this repository: `git clone` or download the ZIP file
-- `cd GoogleFindMyToolsWebUi`
+- `cd GoogleFindMyToolsWebUi-MQTT`
 - Optional: create/activate a venv (`python -m venv venv`, then `venv\Scripts\activate` on Windows or `source venv/bin/activate` on Linux/macOS)
 - `pip install -r requirements.txt`
 - Install the latest [Google Chrome](https://www.google.com/chrome/)
