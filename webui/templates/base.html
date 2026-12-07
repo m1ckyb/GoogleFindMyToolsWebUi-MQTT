@@ -86,9 +86,9 @@
           <dt>Version</dt>
           <dd>
             {%- if build_sha != "dev" -%}
-              <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/commit/{{ build_sha }}" target="_blank" rel="noopener">{{ build_sha_short }}</a>
+              <a href="https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT/commit/{{ build_sha }}" target="_blank" rel="noopener">{{ app_version }}</a>
             {%- else -%}
-              {{ build_sha_short }}
+              {{ app_version }}
             {%- endif -%}
             {% if build_branch %} &middot; {{ build_branch }}{% endif -%}
           </dd>
@@ -99,7 +99,7 @@
                     title="{{ now_utc_offset_str }}">{{ now_str }}</span></dd>
         </dl>
         <div class="side-foot-links">
-          <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi" target="_blank" rel="noopener">GitHub &#8599;</a>
+          <a href="https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT" target="_blank" rel="noopener">GitHub &#8599;</a>
           {% if demo_mode %}<span class="demo-badge">Demo</span>{% endif %}
         </div>
       </div>

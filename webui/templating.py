@@ -64,7 +64,10 @@ def _build_info(request: Request) -> dict:
     """Runs on every template render (see the Jinja2Templates call below) so
     the footer in base.html doesn't need every router's TemplateResponse call
     to pass this along individually."""
+    from webui import __version__
+
     return {
+        "app_version": __version__,
         "build_sha": config.GFMT_BUILD_SHA,
         "build_sha_short": config.GFMT_BUILD_SHA if config.GFMT_BUILD_SHA == "dev" else config.GFMT_BUILD_SHA[:7],
         "build_date": _format_build_date(config.GFMT_BUILD_DATE),
