@@ -18,12 +18,14 @@
        where google_name is genuinely unknown - see routers/settings.py. #}
     <legend>{{ row.google_name or row.name }}
       {% if row.google_name and row.config.display_name %}<span class="endpoint-legend-text">({{ row.config.display_name }})</span>{% endif %}
+      {% if not row.is_phone %}
       {# Posts (not gets) so it carries this form's current field values -
          including anything typed but not yet saved - into the YAML view;
          see device_yaml_preview_route in routers/settings.py. #}
       <button type="button" class="btn-secondary"
               hx-post="/settings/devices/{{ row.canonic_id }}/yaml/preview"
               hx-target="closest .device-editor" hx-swap="innerHTML">Edit as YAML</button>
+      {% endif %}
     </legend>
     <label>Device alias
       {# row.name already falls back to the Google account name when no
@@ -42,6 +44,7 @@
       <p class="form-error">{{ row.save_error }}</p>
     {% endif %}
 
+    {% if not row.is_phone %}
     <div class="endpoints-container">
       {% for endpoint in row.config.endpoints %}
         {% with idx = loop.index0 %}
@@ -55,6 +58,10 @@
               hx-get="/settings/devices/{{ row.canonic_id }}/endpoints/blank"
               hx-target="previous .endpoints-container"
               hx-swap="beforeend">+ Add endpoint</button>
+    {% else %}
+    <div class="device-foot">
+      <p class="field-hint">Phones and tablets support renaming only. Location tracking and forwarding are not available.</p>
+    {% endif %}
       <span class="save-row">
         <button type="submit">Save</button>
         <button type="button" class="btn-secondary btn-revert" hidden

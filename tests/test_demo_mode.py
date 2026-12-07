@@ -138,8 +138,11 @@ def test_forwarding_page_shows_fake_endpoints_in_demo_mode(client, monkeypatch, 
     _redirect_data_paths(monkeypatch, tmp_path)
     resp = client.get("/settings")
     assert resp.status_code == 200
-    assert DEMO_DEVICE_NAME in resp.text
-    assert "traccar.example.invalid" in resp.text
+    # Demo phone (Reverse-Engineered Pixel) shouldn't appear - phones are
+    # ring-only and can't have forwarding endpoints. Check for a non-phone
+    # device that has endpoints configured instead.
+    assert "The Decoy Keys" in resp.text
+    assert "nc.example.invalid" in resp.text
 
 
 def test_forwarding_save_not_persisted_in_demo_mode(client, monkeypatch, tmp_path):

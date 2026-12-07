@@ -64,23 +64,42 @@ def _sync_device_meta(client, monkeypatch, **detail_overrides):
     assert client.get("/settings").status_code == 200
 
 
-def test_settings_page_shows_a_label_chip_only_for_a_field_this_device_has(client, monkeypatch):
+def test_settings_page_hides_endpoints_for_phones(client, monkeypatch):
+    """Phones can't have forwarding endpoints - the form should hide the
+    endpoints section entirely, not just disable it."""
     _sync_device_meta(client, monkeypatch, is_phone=True, carrier="T-Mobile", imei="354935091234567")
 
     resp = client.get(f"/settings/devices/{FAKE_CANONIC_ID}")
     assert resp.status_code == 200
-    assert 'data-var="label_carrier"' in resp.text
-    assert 'data-var="label_imei"' in resp.text
-    assert 'data-var="label_codename"' not in resp.text  # blank for this device - not offered
+    # Phones shouldn't have endpoint UI at all
+    assert "endpoints-container" not in resp.text
+    assert "btn-add-endpoint" not in resp.text
+    # But they should still have the alias field and save button
+    assert 'name="display_name"' in resp.text
+    assert 'type="submit"' in resp.text
+    # And the explanatory hint
+    assert "Phones and tablets support renaming only" in resp.text
 
 
-def test_settings_page_shows_no_label_chips_for_a_non_phone_device(client, monkeypatch):
-    _sync_device_meta(client, monkeypatch)  # is_phone=False, every phone-only field blank
+def test_settings_page_hides_yaml_button_for_phones(client, monkeypatch):
+    """Phones can't be configured via YAML (no endpoints to configure)."""
+    _sync_device_meta(client, monkeypatch, is_phone=True, carrier="T-Mobile")
 
     resp = client.get(f"/settings/devices/{FAKE_CANONIC_ID}")
     assert resp.status_code == 200
-    for name in ("label_carrier", "label_codename", "label_imei", "label_registered_at", "label_shared_with"):
-        assert f'data-var="{name}"' not in resp.text
+    assert "Edit as YAML" not in resp.text
+
+
+def test_settings_page_shows_endpoints_for_trackers(client, monkeypatch):
+    """Non-phone devices should show the full endpoint configuration UI."""
+    _sync_device_meta(client, monkeypatch, is_phone=False)
+
+    resp = client.get(f"/settings/devices/{FAKE_CANONIC_ID}")
+    assert resp.status_code == 200
+    assert "endpoints-container" in resp.text
+    assert "btn-add-endpoint" in resp.text
+    assert "Edit as YAML" in resp.text
+    assert "Phones and tablets support renaming only" not in resp.text
 
 
 def test_blank_endpoint_route_reflects_this_devices_label_chips(client, monkeypatch):
