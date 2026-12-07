@@ -31,10 +31,16 @@ def _forward_status_bucket(status: str) -> str:
 
 
 def _render() -> str:
+    from webui import __version__
+
     lines = [
         "# HELP gfmt_uptime_seconds Seconds since this process started.",
         "# TYPE gfmt_uptime_seconds counter",
         f"gfmt_uptime_seconds {time.monotonic() - config.APP_START_TIME:.0f}",
+        "",
+        "# HELP gfmt_info Static labels for this build, as Prometheus labels.",
+        "# TYPE gfmt_info gauge",
+        f'gfmt_info{{version="{__version__}"}} 1',
         "",
         "# HELP gfmt_logged_in Whether a Google account is currently signed in (1) or not (0).",
         "# TYPE gfmt_logged_in gauge",

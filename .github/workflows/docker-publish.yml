@@ -5,6 +5,22 @@ on:
     branches: [main, dev]
     tags: ["v*.*.*"]
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Target platforms (comma-separated: linux/amd64,linux/arm64)"
+        required: false
+        default: "linux/amd64,linux/arm64"
+        type: string
+      push_image:
+        description: "Push to GHCR (disable to build-only for testing)"
+        required: false
+        default: true
+        type: boolean
+      custom_tag:
+        description: "Custom tag (overrides auto-generated tags)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -48,16 +64,30 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Determine platforms and push flag
+        id: config
+        run: |
+          # workflow_dispatch inputs take precedence; default to all platforms and push
+          PLATFORMS="${{ github.event.inputs.platforms || 'linux/amd64,linux/arm64' }}"
+          PUSH_IMAGE="${{ github.event.inputs.push_image }}"
+          if [ -z "$PUSH_IMAGE" ]; then
+            # Not a workflow_dispatch - always push
+            PUSH_IMAGE="true"
+          fi
+          echo "platforms=$PLATFORMS" >> "$GITHUB_OUTPUT"
+          echo "push=$PUSH_IMAGE" >> "$GITHUB_OUTPUT"
+
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ steps.owner.outputs.lower }}/googlefindmytools
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
-            type=sha,format=short
-            type=semver,pattern={{version}}
+            type=raw,value=${{ github.event.inputs.custom_tag }},enable=${{ github.event_name == 'workflow_dispatch' && github.event.inputs.custom_tag != '' }}
+            type=raw,value=latest,enable=${{ github.event_name != 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}
+            type=raw,value=dev,enable=${{ github.event_name != 'workflow_dispatch' && github.ref == 'refs/heads/dev' }}
+            type=sha,format=short,enable=${{ github.event_name != 'workflow_dispatch' || github.event.inputs.custom_tag == '' }}
+            type=semver,pattern={{version}},enable=${{ github.event_name != 'workflow_dispatch' }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -71,8 +101,8 @@ jobs:
         with:
           context: .
           file: docker/web/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
+          platforms: ${{ steps.config.outputs.platforms }}
+          push: ${{ steps.config.outputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |

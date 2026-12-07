@@ -14,7 +14,9 @@ from webui.forwarders import config_store
 def test_health_is_ok_by_default(client):
     resp = client.get("/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert "version" in body
 
 
 def test_health_reports_a_crashed_scheduler_task(client, monkeypatch):
@@ -25,6 +27,7 @@ def test_health_reports_a_crashed_scheduler_task(client, monkeypatch):
     body = resp.json()
     assert body["status"] == "unhealthy"
     assert "1 device polling task(s) crashed" in body["problems"]
+    assert "version" in body
 
 
 def test_health_reports_a_failed_config_load(client, monkeypatch):

@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from webui import (
+    __version__,
     auth_state,
     browser_provisioning,
     config,
@@ -97,7 +98,11 @@ async def lifespan(app: FastAPI):
     await browser_provisioning.on_shutdown()
 
 
-app = FastAPI(title="GoogleFindMyToolsWebUi+MQTT", lifespan=lifespan)
+app = FastAPI(
+    title="GoogleFindMyToolsWebUi+MQTT",
+    version="2026.12.0",
+    lifespan=lifespan,
+)
 app.add_middleware(BasicAuthMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
@@ -140,8 +145,8 @@ async def health():
         problems.append(f"{config.DATA_DIR} is not writable")
 
     if problems:
-        return JSONResponse({"status": "unhealthy", "problems": problems}, status_code=503)
-    return {"status": "ok"}
+        return JSONResponse({"status": "unhealthy", "problems": problems, "version": __version__}, status_code=503)
+    return {"status": "ok", "version": __version__}
 
 
 @app.websocket("/ws/locations")
