@@ -125,23 +125,23 @@ async def _handle_locate_now(device_id: str, device_name: str) -> None:
         logger.error("MQTT command: locate_now failed for %s: %s", device_name, exc)
 
 
-def _handle_play_sound(device_id: str, device_name: str) -> None:
+def _handle_play_sound(device_id: str, device_name: str, is_phone: bool = False) -> None:
     """Handle play_sound command from Home Assistant."""
     logger.info("MQTT command: play_sound for %s (%s)", device_name, device_id)
     try:
         from NovaApi.ExecuteAction.PlaySound.sound_action import play_sound as nova_play_sound
-        nova_play_sound(device_id, True)
+        nova_play_sound(device_id, True, is_phone=is_phone)
         logger.info("MQTT command: play_sound started for %s", device_name)
     except Exception as exc:
         logger.error("MQTT command: play_sound failed for %s: %s", device_name, exc)
 
 
-def _handle_stop_sound(device_id: str, device_name: str) -> None:
+def _handle_stop_sound(device_id: str, device_name: str, is_phone: bool = False) -> None:
     """Handle stop_sound command from Home Assistant."""
     logger.info("MQTT command: stop_sound for %s (%s)", device_name, device_id)
     try:
         from NovaApi.ExecuteAction.PlaySound.sound_action import play_sound as nova_play_sound
-        nova_play_sound(device_id, False)
+        nova_play_sound(device_id, False, is_phone=is_phone)
         logger.info("MQTT command: stop_sound stopped for %s", device_name)
     except Exception as exc:
         logger.error("MQTT command: stop_sound failed for %s: %s", device_name, exc)
@@ -273,9 +273,9 @@ def _on_message(client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> No
             except Exception as loop_err:
                 logger.error("Failed to schedule locate_now: %s", loop_err)
         elif command == "play_sound":
-            _handle_play_sound(device_id, device_name)
+            _handle_play_sound(device_id, device_name, is_phone=bool(device_info.get("is_phone")))
         elif command == "stop_sound":
-            _handle_stop_sound(device_id, device_name)
+            _handle_stop_sound(device_id, device_name, is_phone=bool(device_info.get("is_phone")))
         else:
             logger.warning("MQTT unknown command: %s for device %s", command, device_name)
         
