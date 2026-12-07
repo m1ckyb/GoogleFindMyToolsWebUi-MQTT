@@ -36,7 +36,7 @@
 # beyond your own network.
 services:
   web:
-    image: ghcr.io/p6g9yhk6/googlefindmytools:latest
+    image: ghcr.io/m1ckyb/googlefindmytools:latest
     ports:
       - "4321:4321"
     # Chrome under Xvfb needs more than Docker's default 64MB /dev/shm, and its
