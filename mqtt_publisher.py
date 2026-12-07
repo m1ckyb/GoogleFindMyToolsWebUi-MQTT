@@ -179,7 +179,7 @@ async def _handle_poll_interval(device_id: str, device_name: str, interval: int)
         
         # Publish the new state
         config = _get_config()
-        topic = f"{config['topic_prefix']}/{_sanitize_topic(device_name)}/poll_interval"
+        topic = f"{config['topic_prefix']}/{_sanitize_device_id(device_id)}/poll_interval"
         client = _ensure_client()
         if client:
             client.publish(topic, str(interval), qos=1, retain=True)
@@ -313,6 +313,18 @@ def _sanitize_topic(device_name: str) -> str:
     return "".join(c if c.isalnum() else "_" for c in device_name)
 
 
+def _sanitize_device_id(device_id: str) -> str:
+    """Convert device_id to a valid MQTT topic segment.
+
+    Device IDs can be:
+    - UUIDs for trackers (e.g., "abc-123-def")
+    - Android IDs for phones (e.g., "1234567890")
+
+    Replaces hyphens with underscores to make them safe for MQTT topics.
+    """
+    return device_id.replace("-", "_")
+
+
 def _ensure_client() -> mqtt.Client | None:
     """Initialize and connect the MQTT client if configured."""
     global _mqtt_client, _configured, _main_loop
@@ -406,7 +418,8 @@ def publish_discovery(
         return True
 
     config = _get_config()
-    sanitized = _sanitize_topic(device_name)
+    # Use device_id for MQTT topics (stable across renames), device_name for display
+    sanitized = _sanitize_device_id(device_id)
     state_topic = f"{config['topic_prefix']}/{sanitized}/location"
     node_id = f"{config['topic_prefix']}_{sanitized}"
     
@@ -418,9 +431,10 @@ def publish_discovery(
     }
 
     # Shared device block - groups all entities under one HA device
+    # Uses device_name for display, device_id for stable identifier
     device_block = {
         "identifiers": [f"{config['topic_prefix']}_{device_id}"],
-        "name": device_name,
+        "name": device_name,  # Display name - can be changed without affecting MQTT topics
         "manufacturer": "Google Find My Device",
         "via_device": f"{config['topic_prefix']}_webui",
     }
@@ -705,7 +719,7 @@ def publish_location(
     publish_discovery(device_id, device_name, force=True)
 
     config = _get_config()
-    topic = f"{config['topic_prefix']}/{_sanitize_topic(device_name)}/location"
+    topic = f"{config['topic_prefix']}/{_sanitize_device_id(device_id)}/location"
     
     # Compute additional fields
     last_location = _format_last_location(latitude, longitude)

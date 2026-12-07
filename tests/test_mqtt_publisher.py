@@ -9,6 +9,7 @@ from mqtt_publisher import (
     _compute_location_status,
     _format_last_location,
     _get_config,
+    _sanitize_device_id,
     _sanitize_topic,
     _to_isoformat,
     publish_account_status,
@@ -52,6 +53,16 @@ def test_sanitize_topic():
     assert _sanitize_topic("simple") == "simple"
 
 
+def test_sanitize_device_id():
+    """Test device_id sanitization for MQTT topics."""
+    # UUID with hyphens
+    assert _sanitize_device_id("abc-123-def") == "abc_123_def"
+    # Already clean (Android ID)
+    assert _sanitize_device_id("1234567890") == "1234567890"
+    # Complex UUID
+    assert _sanitize_device_id("6b0f41b7-0000-2ef9-ac1c-089e082ea830") == "6b0f41b7_0000_2ef9_ac1c_089e082ea830"
+
+
 @patch("mqtt_publisher.mqtt.Client")
 def test_publish_location(mock_client_class, mqtt_env):
     """Test publishing a location to MQTT."""
@@ -93,7 +104,7 @@ def test_publish_location(mock_client_class, mqtt_env):
     topic = location_call[0][0]
     payload = json.loads(location_call[0][1])
 
-    assert topic == "googlefindmy/Test_Device/location"
+    assert topic == "googlefindmy/test_uuid/location"
     assert payload["device_id"] == "test-uuid"
     assert payload["device_name"] == "Test Device"
     assert payload["latitude"] == 37.7749
@@ -130,7 +141,7 @@ def test_publish_location(mock_client_class, mqtt_env):
     # HA's sensor platform doesn't accept entity_category "config".
     assert "entity_category" not in account_component
     assert "identifiers" not in webui_config
-    tracker_topic = "homeassistant/device_tracker/googlefindmy_Test_Device_tracker/config"
+    tracker_topic = "homeassistant/device_tracker/googlefindmy_test_uuid_tracker/config"
     assert tracker_topic in discovery_topics
 
     # The device_tracker must not set a state_topic/value_template: those make
@@ -140,19 +151,19 @@ def test_publish_location(mock_client_class, mqtt_env):
     tracker_config = json.loads(tracker_call[0][1])
     assert "state_topic" not in tracker_config
     assert "value_template" not in tracker_config
-    assert tracker_config["json_attributes_topic"] == "googlefindmy/Test_Device/location"
+    assert tracker_config["json_attributes_topic"] == "googlefindmy/test_uuid/location"
     assert tracker_config["source_type"] == "gps"
-    assert "homeassistant/sensor/googlefindmy_Test_Device_last_location/config" in discovery_topics
-    assert "homeassistant/sensor/googlefindmy_Test_Device_last_seen/config" in discovery_topics
-    assert "homeassistant/sensor/googlefindmy_Test_Device_location_status/config" in discovery_topics
-    assert "homeassistant/sensor/googlefindmy_Test_Device_accuracy/config" in discovery_topics
-    assert "homeassistant/sensor/googlefindmy_Test_Device_battery/config" in discovery_topics
-    assert "homeassistant/sensor/googlefindmy_Test_Device_source/config" in discovery_topics
-    assert "homeassistant/sensor/googlefindmy_Test_Device_discarded_coarse_fix/config" in discovery_topics
-    assert "homeassistant/button/googlefindmy_Test_Device_locate_now/config" in discovery_topics
-    assert "homeassistant/button/googlefindmy_Test_Device_play_sound/config" in discovery_topics
-    assert "homeassistant/button/googlefindmy_Test_Device_stop_sound/config" in discovery_topics
-    assert "homeassistant/number/googlefindmy_Test_Device_poll_interval/config" in discovery_topics
+    assert "homeassistant/sensor/googlefindmy_test_uuid_last_location/config" in discovery_topics
+    assert "homeassistant/sensor/googlefindmy_test_uuid_last_seen/config" in discovery_topics
+    assert "homeassistant/sensor/googlefindmy_test_uuid_location_status/config" in discovery_topics
+    assert "homeassistant/sensor/googlefindmy_test_uuid_accuracy/config" in discovery_topics
+    assert "homeassistant/sensor/googlefindmy_test_uuid_battery/config" in discovery_topics
+    assert "homeassistant/sensor/googlefindmy_test_uuid_source/config" in discovery_topics
+    assert "homeassistant/sensor/googlefindmy_test_uuid_discarded_coarse_fix/config" in discovery_topics
+    assert "homeassistant/button/googlefindmy_test_uuid_locate_now/config" in discovery_topics
+    assert "homeassistant/button/googlefindmy_test_uuid_play_sound/config" in discovery_topics
+    assert "homeassistant/button/googlefindmy_test_uuid_stop_sound/config" in discovery_topics
+    assert "homeassistant/number/googlefindmy_test_uuid_poll_interval/config" in discovery_topics
 
     mqtt_publisher.disconnect()
 
@@ -265,9 +276,10 @@ def test_phone_discovery_is_ring_only(mock_ensure_client, mqtt_env):
     )
 
     topics = [call.args[0] for call in mock_client.publish.call_args_list]
+    # Topics should use device_id (3827196246389519543), not device name
     assert topics == [
-        "homeassistant/button/googlefindmy_Pixel_11_Pro_XL_play_sound/config",
-        "homeassistant/button/googlefindmy_Pixel_11_Pro_XL_stop_sound/config",
+        "homeassistant/button/googlefindmy_3827196246389519543_play_sound/config",
+        "homeassistant/button/googlefindmy_3827196246389519543_stop_sound/config",
     ]
     assert not any(
         part in topic for topic in topics
@@ -276,13 +288,17 @@ def test_phone_discovery_is_ring_only(mock_ensure_client, mqtt_env):
 
     subscribed = {call.args[0] for call in mock_client.subscribe.call_args_list}
     assert subscribed == {
-        "googlefindmy/Pixel_11_Pro_XL/play_sound",
-        "googlefindmy/Pixel_11_Pro_XL/stop_sound",
+        "googlefindmy/3827196246389519543/play_sound",
+        "googlefindmy/3827196246389519543/stop_sound",
     }
 
     first_config = json.loads(mock_client.publish.call_args_list[0].args[1])
     assert first_config["device"]["model"] == "Android phone (ring only)"
-    assert mqtt_publisher._device_registry["Pixel_11_Pro_XL"]["is_phone"] is True
+    # Device name should still be in the config for display purposes
+    assert first_config["device"]["name"] == "Pixel 11 Pro XL"
+    # Registry should use device_id as the key
+    assert mqtt_publisher._device_registry["3827196246389519543"]["is_phone"] is True
+    assert mqtt_publisher._device_registry["3827196246389519543"]["device_name"] == "Pixel 11 Pro XL"
 
 
 def test_to_isoformat_handles_none():
