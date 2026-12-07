@@ -429,3 +429,74 @@ def test_save_device_alerts_accepts_a_custom_hours_value(client, tmp_path, monke
     assert latest_values_store.get_device_staleness(FAKE_CANONIC_ID)["threshold_s"] == 5 * 3600
 
 
+def test_phone_discovery_uses_local_alias_when_available(client, tmp_path, monkeypatch):
+    """When a phone has a local display_name set via Settings, MQTT discovery
+    should use that alias instead of the Google name, so renaming a phone in
+    the WebUI also updates its Home Assistant device name."""
+    import mqtt_publisher
+    from webui import config
+    from webui.forwarders import config_store
+    from webui.routers.devices import _publish_phone_discovery
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "DEVICES_PATH", tmp_path / "devices.yaml")
+    monkeypatch.setattr(config, "FORWARDING_CONFIG_LEGACY_JSON_PATH", tmp_path / "forwarding_config.json")
+
+    # Set a local alias for the phone
+    local_alias = "My Custom Phone Name"
+    config_store.set_device_config(FAKE_CANONIC_ID, {"display_name": local_alias})
+
+    # Mock publish_discovery to capture what name it receives
+    published_names = []
+    def mock_publish_discovery(canonic_id, device_name, force=False, is_phone=False):
+        published_names.append((canonic_id, device_name, is_phone))
+
+    monkeypatch.setattr(mqtt_publisher, "publish_discovery", mock_publish_discovery)
+
+    # Call _publish_phone_discovery with a phone device
+    device_details = [{
+        "name": "Google Phone Name",
+        "canonic_id": FAKE_CANONIC_ID,
+        "is_phone": True,
+    }]
+    _publish_phone_discovery(device_details)
+
+    # Verify that publish_discovery was called with the local alias, not the Google name
+    assert len(published_names) == 1
+    assert published_names[0] == (FAKE_CANONIC_ID, local_alias, True)
+
+
+def test_phone_discovery_uses_google_name_when_no_alias(client, tmp_path, monkeypatch):
+    """When a phone has no local alias set, MQTT discovery should use the
+    Google name as a fallback."""
+    import mqtt_publisher
+    from webui import config
+    from webui.routers.devices import _publish_phone_discovery
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "DEVICES_PATH", tmp_path / "devices.yaml")
+    monkeypatch.setattr(config, "FORWARDING_CONFIG_LEGACY_JSON_PATH", tmp_path / "forwarding_config.json")
+
+    # Don't set any local alias
+
+    # Mock publish_discovery to capture what name it receives
+    published_names = []
+    def mock_publish_discovery(canonic_id, device_name, force=False, is_phone=False):
+        published_names.append((canonic_id, device_name, is_phone))
+
+    monkeypatch.setattr(mqtt_publisher, "publish_discovery", mock_publish_discovery)
+
+    # Call _publish_phone_discovery with a phone device
+    google_name = "Pixel 7 Pro"
+    device_details = [{
+        "name": google_name,
+        "canonic_id": FAKE_CANONIC_ID,
+        "is_phone": True,
+    }]
+    _publish_phone_discovery(device_details)
+
+    # Verify that publish_discovery was called with the Google name
+    assert len(published_names) == 1
+    assert published_names[0] == (FAKE_CANONIC_ID, google_name, True)
+
+

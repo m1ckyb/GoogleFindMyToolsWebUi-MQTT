@@ -132,9 +132,13 @@ def _publish_phone_discovery(device_details: list[dict]) -> None:
     them show up in Home Assistant at all. Forced on every call so a phone
     whose HA device was deleted is recreated on the next Devices page load,
     mirroring what publish_location(force=True) does for trackers.
+
+    Uses the local alias (if set via Settings) instead of the Google name,
+    so renaming a phone in the WebUI also updates its Home Assistant device.
     """
     try:
         from mqtt_publisher import publish_discovery
+        from webui.forwarders import config_store
     except Exception:
         return
 
@@ -142,7 +146,14 @@ def _publish_phone_discovery(device_details: list[dict]) -> None:
         if not detail.get("is_phone"):
             continue
         try:
-            publish_discovery(detail["canonic_id"], detail["name"], force=True, is_phone=True)
+            canonic_id = detail["canonic_id"]
+            device_cfg = config_store.get_device_config(canonic_id)
+            # Local alias takes precedence over the Google name, so renaming
+            # a phone in Settings also updates Home Assistant's device name.
+            device_name = device_cfg.get("display_name") if device_cfg else None
+            if not device_name:
+                device_name = detail["name"]
+            publish_discovery(canonic_id, device_name, force=True, is_phone=True)
         except Exception as exc:
             logger.warning(
                 "MQTT: failed to publish phone discovery for %s: %s", detail["name"], exc
