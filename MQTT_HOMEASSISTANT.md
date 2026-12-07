@@ -112,6 +112,24 @@ Each Google Find My tracker gets its own device with the same sensors as the cus
 **Device Tracker:**
 - GPS coordinates for use in automations, zones, and maps
 
+### Per-Phone Device
+
+Android phones on the account are listed in the WebUI and get their own HA
+device, but with a deliberately smaller entity set than a tracker:
+
+**Buttons:**
+- **Play sound**: Ring the phone
+- **Stop sound**: Stop ringing it
+
+Phones do **not** get a device tracker, location sensors, a Locate now button,
+or a poll interval. Google's Spot locate path used by this app cannot address
+a phone: a phone has no canonical Spot UUID and no encrypted identity key, so
+only the sound action (which accepts the phone's Android ID) works. Ringing is
+always an explicit button press - nothing polls a phone automatically.
+
+A phone's discovery config is published (and re-published, so a deleted HA
+device comes back) whenever the WebUI's Devices page loads a real device list.
+
 ## How It Works
 
 ### MQTT Discovery
@@ -437,6 +455,7 @@ If you're also using Traccar:
 - Discovery messages are retained on the broker
 - No support for MQTT over WebSocket (only TCP)
 - Battery level only available if Google Find My Device reports it
+- Phones support ringing only; this app cannot read a phone's location (that needs Google's separate Find My Device `android_device_manager` path)
 - All devices share the same MQTT connection
 
 ## Related Documentation

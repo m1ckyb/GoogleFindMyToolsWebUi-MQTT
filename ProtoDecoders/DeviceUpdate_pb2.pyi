@@ -278,10 +278,12 @@ class IdentitfierInformation(_message.Message):
     def __init__(self, phoneInformation: _Optional[_Union[PhoneInformation, _Mapping]] = ..., type: _Optional[_Union[IdentifierInformationType, str]] = ..., canonicIds: _Optional[_Union[CanonicIds, _Mapping]] = ...) -> None: ...
 
 class PhoneInformation(_message.Message):
-    __slots__ = ("canonicIds",)
+    __slots__ = ("phoneInformationField1", "canonicIds")
+    PHONEINFORMATIONFIELD1_FIELD_NUMBER: _ClassVar[int]
     CANONICIDS_FIELD_NUMBER: _ClassVar[int]
+    phoneInformationField1: int
     canonicIds: CanonicIds
-    def __init__(self, canonicIds: _Optional[_Union[CanonicIds, _Mapping]] = ...) -> None: ...
+    def __init__(self, phoneInformationField1: _Optional[int] = ..., canonicIds: _Optional[_Union[CanonicIds, _Mapping]] = ...) -> None: ...
 
 class CanonicIds(_message.Message):
     __slots__ = ("canonicId",)

@@ -145,6 +145,12 @@ enum IdentifierInformationType {
 }
 
 message PhoneInformation {
+  // Android-device identifier (the phone's 64-bit Android ID). Observed on a
+  // live account where `canonicIds` is empty: phones are addressed by this
+  // value, not by a Spot canonical UUID. See get_device_details()'s phone
+  // fallback and NovaApi/ExecuteAction/PlaySound, which rings the phone with
+  // this ID in the same `canonicId.id` slot trackers use.
+  uint64 phoneInformationField1 = 1;
   CanonicIds canonicIds = 2;
 }
 

@@ -245,6 +245,46 @@ def test_discovery_always_forced(mock_client_class, mqtt_env):
     mqtt_publisher.disconnect()
 
 
+@patch("mqtt_publisher._ensure_client")
+def test_phone_discovery_is_ring_only(mock_ensure_client, mqtt_env):
+    """A phone has no Spot locate path, so its discovery must only expose the
+    sound buttons - never a device_tracker, sensors, Locate now, or a poll
+    interval."""
+    import mqtt_publisher
+
+    mock_client = Mock()
+    mock_result = Mock()
+    mock_result.rc = 0
+    mock_client.publish.return_value = mock_result
+    mock_ensure_client.return_value = mock_client
+    mqtt_publisher._discovered_devices.clear()
+    mqtt_publisher._device_registry.clear()
+
+    assert mqtt_publisher.publish_discovery(
+        "3827196246389519543", "Pixel 11 Pro XL", force=True, is_phone=True
+    )
+
+    topics = [call.args[0] for call in mock_client.publish.call_args_list]
+    assert topics == [
+        "homeassistant/button/googlefindmy_Pixel_11_Pro_XL_play_sound/config",
+        "homeassistant/button/googlefindmy_Pixel_11_Pro_XL_stop_sound/config",
+    ]
+    assert not any(
+        part in topic for topic in topics
+        for part in ("tracker", "sensor", "locate", "poll_interval")
+    )
+
+    subscribed = {call.args[0] for call in mock_client.subscribe.call_args_list}
+    assert subscribed == {
+        "googlefindmy/Pixel_11_Pro_XL/play_sound",
+        "googlefindmy/Pixel_11_Pro_XL/stop_sound",
+    }
+
+    first_config = json.loads(mock_client.publish.call_args_list[0].args[1])
+    assert first_config["device"]["model"] == "Android phone (ring only)"
+    assert mqtt_publisher._device_registry["Pixel_11_Pro_XL"]["is_phone"] is True
+
+
 def test_to_isoformat_handles_none():
     """None should fall back to the current time (still a valid ISO string)."""
     result = _to_isoformat(None)

@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Request
@@ -13,6 +14,8 @@ from webui.forwarders import config_store, latest_values_store
 from webui.templating import templates
 
 router = APIRouter()
+
+logger = logging.getLogger("webui.devices")
 
 # (emoji, plain label) per ProtoDecoders.DeviceUpdate_pb2.SpotDeviceType name
 # (Spot/BLE tags only - phones don't carry this, see device_type_plain_label
@@ -120,6 +123,32 @@ def _next_poll(canonic_id: str) -> datetime | None:
     return min(valid_next_runs)
 
 
+def _publish_phone_discovery(device_details: list[dict]) -> None:
+    """Publish the ring-only HA MQTT discovery config for every phone in a
+    freshly fetched device list.
+
+    Phones never go through publish_location() (there is no Spot locate path
+    for them, see mqtt_publisher.publish_discovery), so this is what makes
+    them show up in Home Assistant at all. Forced on every call so a phone
+    whose HA device was deleted is recreated on the next Devices page load,
+    mirroring what publish_location(force=True) does for trackers.
+    """
+    try:
+        from mqtt_publisher import publish_discovery
+    except Exception:
+        return
+
+    for detail in device_details:
+        if not detail.get("is_phone"):
+            continue
+        try:
+            publish_discovery(detail["canonic_id"], detail["name"], force=True, is_phone=True)
+        except Exception as exc:
+            logger.warning(
+                "MQTT: failed to publish phone discovery for %s: %s", detail["name"], exc
+            )
+
+
 async def get_devices() -> list[dict]:
     # Two independent triggers (see webui/demo_mode.py): DEMO_MODE=1 itself,
     # or - the narrower case - a normal instance with no account signed in
@@ -134,6 +163,9 @@ async def get_devices() -> list[dict]:
             return get_device_details(parse_device_list_protobuf(result_hex))
 
         device_details = await run_blocking(device_list_cache.get_or_fetch, _fetch)
+        # Only real phones: the demo/placeholder lists are fake and must
+        # never reach the broker.
+        await run_blocking(_publish_phone_discovery, device_details)
 
     devices = []
     for detail in device_details:

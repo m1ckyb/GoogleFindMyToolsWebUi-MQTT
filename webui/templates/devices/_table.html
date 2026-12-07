@@ -34,7 +34,7 @@
         {% elif status and status.state == "stale" %}
           <span class="status-chip status-chip--stale" title="Newest ping is {{ format_duration(status.age_s) }} old - stale past {{ format_duration(status.threshold_s) }}"><i></i>Stale</span>
         {% endif %}
-        {% if not device.alerts_status.enabled %}
+        {% if not device.alerts_status.enabled and not device.is_phone %}
           <span class="status-chip status-chip--off" title="No alert will be sent, no matter how old this device's newest ping gets"><i></i>Tracking off</span>
         {% endif %}
         <span class="status-chip status-chip--neutral" title="How many forwarding endpoints are configured for this device - see Forwarding below"><svg class="icon icon-sm"><use href="#i-send"/></svg>{{ device.endpoint_count }}</span>
@@ -52,11 +52,17 @@
     </div>
 
     <div id="locate-result-{{ loop.index }}">
-      {% set canonic_id = device.canonic_id %}
-      {% set name = device.name %}
-      {% set locations = device.last_locations %}
-      {% set fetched_at_str = device.last_fetched_at_str %}
-      {% include "devices/_locate_cell.html" %}
+      {% if device.is_phone %}
+        {# Google's Spot locate path can't address a phone, so the only
+           remote action offered here is ringing it (see the buttons below). #}
+        <span class="field-hint" title="Phones can be rung from here, but Google's Find My Device API used by this app cannot fetch a phone's location.">Location isn't available for phones - use Play sound to ring it.</span>
+      {% else %}
+        {% set canonic_id = device.canonic_id %}
+        {% set name = device.name %}
+        {% set locations = device.last_locations %}
+        {% set fetched_at_str = device.last_fetched_at_str %}
+        {% include "devices/_locate_cell.html" %}
+      {% endif %}
     </div>
 
     {% if device.manufacturer or device.model or device.carrier or device.codename or device.registered_at_str or device.imei or device.shared_with %}
@@ -74,6 +80,7 @@
       </details>
     {% endif %}
 
+    {% if not device.is_phone %}
     <details class="device-alerts" title="Per-device alerting - separate from the Fresh/Stale chip above, and off by default until configured below">
       <summary>Alerts
         <span class="staleness-status">
@@ -144,6 +151,7 @@
         </span>
       </div>
     </details>
+    {% endif %}
 
     <div class="device-card-meta">
       <span title="The last time Google's Find Hub itself saw this device, independent of anything GFMT has polled">Seen by Find Hub: {{ device.last_seen_str or "-" }}</span>
@@ -151,11 +159,13 @@
     </div>
 
     <div class="device-card-actions">
+      {% if not device.is_phone %}
       <button type="button" class="btn-icon" title="Locate this device now"
               hx-post="/devices/{{ device.canonic_id }}/locate?name={{ device.name | urlencode }}"
               hx-target="#locate-result-{{ loop.index }}" hx-swap="innerHTML"
               hx-indicator="#action-spinner-{{ device.canonic_id }}"><svg class="icon"><use href="#i-crosshair"/></svg></button>
-      <button type="button" class="btn-icon" title="Play a sound on this device"
+      {% endif %}
+      <button type="button" class="btn-icon" title="{{ 'Ring this phone' if device.is_phone else 'Play a sound on this device' }}"
               hx-post="/devices/{{ device.canonic_id }}/sound/start"
               hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"
               hx-indicator="#action-spinner-{{ device.canonic_id }}"><svg class="icon"><use href="#i-volume"/></svg></button>

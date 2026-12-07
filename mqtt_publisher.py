@@ -220,7 +220,14 @@ def _on_message(client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> No
                 
                 device_id = device_info["device_id"]
                 device_name = device_info["device_name"]
-                
+
+                if device_info.get("is_phone"):
+                    logger.info(
+                        "MQTT command: ignoring poll_interval for phone %s (phones are ring-only)",
+                        device_name,
+                    )
+                    return
+
                 try:
                     interval = int(msg.payload.decode())
                     # poll_interval is async, schedule it on the main event loop
@@ -244,6 +251,13 @@ def _on_message(client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> No
         device_id = device_info["device_id"]
         device_name = device_info["device_name"]
         
+        if device_info.get("is_phone") and command == "locate_now":
+            logger.info(
+                "MQTT command: ignoring locate_now for phone %s (phones are ring-only)",
+                device_name,
+            )
+            return
+
         # Handle the command
         if command == "locate_now":
             # locate_device is async, so we need to run it in the event loop
@@ -272,7 +286,7 @@ def _on_message(client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> No
 _mqtt_client: mqtt.Client | None = None
 _configured = False
 _discovered_devices: set[str] = set()  # Track which devices have been registered in HA
-_device_registry: dict[str, dict[str, str]] = {}  # sanitized_name -> {device_id, device_name}
+_device_registry: dict[str, dict[str, Any]] = {}  # sanitized_name -> {device_id, device_name, is_phone}
 _main_loop = None  # Store reference to main event loop for cross-thread scheduling
 
 
@@ -359,16 +373,26 @@ def _ensure_client() -> mqtt.Client | None:
         return None
 
 
-def publish_discovery(device_id: str, device_name: str, force: bool = False) -> bool:
+def publish_discovery(
+    device_id: str, device_name: str, force: bool = False, is_phone: bool = False
+) -> bool:
     """Publish HA MQTT Discovery config messages for a device.
     
     Creates device_tracker and sensor entities in Home Assistant via MQTT
     Discovery. Entities are grouped under one HA device per tracker.
     
+    Phones (`is_phone=True`) get a deliberately smaller set: just the
+    Play/Stop sound buttons. Google's Spot locate path cannot address a
+    phone (no canonic UUID, no encrypted identity key), so advertising a
+    device_tracker or a Locate now button for one would only ever produce
+    failures. The sound action does accept the phone's Android ID in the
+    same `canonicId.id` slot trackers use, so ringing works.
+    
     Args:
-        device_id: Unique device identifier (UUID)
+        device_id: Unique device identifier (UUID, or a phone's Android ID)
         device_name: Human-readable device name
         force: If True, re-publish discovery even if already done
+        is_phone: Publish the ring-only entity set for an Android phone
         
     Returns:
         True if published successfully, False otherwise
@@ -390,6 +414,7 @@ def publish_discovery(device_id: str, device_name: str, force: bool = False) -> 
     _device_registry[sanitized] = {
         "device_id": device_id,
         "device_name": device_name,
+        "is_phone": is_phone,
     }
 
     # Shared device block - groups all entities under one HA device
@@ -399,6 +424,8 @@ def publish_discovery(device_id: str, device_name: str, force: bool = False) -> 
         "manufacturer": "Google Find My Device",
         "via_device": f"{config['topic_prefix']}_webui",
     }
+    if is_phone:
+        device_block["model"] = "Android phone (ring only)"
 
     # Entity configs to publish
     entities = [
@@ -579,6 +606,15 @@ def publish_discovery(device_id: str, device_name: str, force: bool = False) -> 
         },
     ]
 
+    if is_phone:
+        # Ring/stop only - see this function's docstring for why a phone
+        # never gets a tracker, sensors, a Locate now button, or the poll
+        # interval number (the last two would only ever fail).
+        entities = [
+            entity for entity in entities
+            if entity["object_id"].endswith(("_play_sound", "_stop_sound"))
+        ]
+
     try:
         for entity in entities:
             config_topic = f"homeassistant/{entity['component']}/{entity['object_id']}/config"
@@ -591,21 +627,26 @@ def publish_discovery(device_id: str, device_name: str, force: bool = False) -> 
             result.wait_for_publish()
 
         # Subscribe to command topics for this device
-        client.subscribe(f"{config['topic_prefix']}/{sanitized}/locate_now")
-        client.subscribe(f"{config['topic_prefix']}/{sanitized}/play_sound")
-        client.subscribe(f"{config['topic_prefix']}/{sanitized}/stop_sound")
-        client.subscribe(f"{config['topic_prefix']}/{sanitized}/poll_interval/set")
+        if is_phone:
+            client.subscribe(f"{config['topic_prefix']}/{sanitized}/play_sound")
+            client.subscribe(f"{config['topic_prefix']}/{sanitized}/stop_sound")
+        else:
+            client.subscribe(f"{config['topic_prefix']}/{sanitized}/locate_now")
+            client.subscribe(f"{config['topic_prefix']}/{sanitized}/play_sound")
+            client.subscribe(f"{config['topic_prefix']}/{sanitized}/stop_sound")
+            client.subscribe(f"{config['topic_prefix']}/{sanitized}/poll_interval/set")
 
-        # Publish current poll_interval state
-        try:
-            from webui.forwarders import config_store
-            device_cfg = config_store.get_device_config(device_id)
-            if device_cfg and "mqtt" in device_cfg:
-                current_interval = device_cfg["mqtt"].get("polling_interval", 300)
-                poll_topic = f"{config['topic_prefix']}/{sanitized}/poll_interval"
-                client.publish(poll_topic, str(current_interval), qos=1, retain=True)
-        except Exception as exc:
-            logger.debug("Could not publish poll_interval state: %s", exc)
+        # Publish current poll_interval state (trackers only)
+        if not is_phone:
+            try:
+                from webui.forwarders import config_store
+                device_cfg = config_store.get_device_config(device_id)
+                if device_cfg and "mqtt" in device_cfg:
+                    current_interval = device_cfg["mqtt"].get("polling_interval", 300)
+                    poll_topic = f"{config['topic_prefix']}/{sanitized}/poll_interval"
+                    client.publish(poll_topic, str(current_interval), qos=1, retain=True)
+            except Exception as exc:
+                logger.debug("Could not publish poll_interval state: %s", exc)
 
         _discovered_devices.add(device_id)
         logger.info(

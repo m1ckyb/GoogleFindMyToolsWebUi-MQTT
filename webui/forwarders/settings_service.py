@@ -91,6 +91,12 @@ async def rows(overrides: dict[str, dict] | None = None, saved_id: str | None = 
 
     result = []
     for detail in device_details:
+        if detail.get("is_phone"):
+            # Phones are ring-only (see webui/routers/devices.py and
+            # mqtt_publisher.publish_discovery): Google's Spot locate path
+            # can't fetch their location, so a forwarding endpoint or poll
+            # schedule for one could only ever fail every tick.
+            continue
         google_name, canonic_id = detail["name"], detail["canonic_id"]
         device_cfg = devices.get(canonic_id)
         if device_cfg is None:

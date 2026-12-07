@@ -105,6 +105,17 @@ def get_device_details(device_list) -> list[dict]:
         is_phone = device.identifierInformation.type == DeviceUpdate_pb2.IDENTIFIER_ANDROID
         if is_phone:
             canonic_ids = device.identifierInformation.phoneInformation.canonicIds.canonicId
+            # Phones on a live account do not always carry a Spot canonical
+            # UUID. They do carry a 64-bit Android ID in
+            # phoneInformationField1, and that value is what Google accepts in
+            # the same `canonicId.id` slot for sound actions (verified against
+            # a live account: play/stop sound return successfully). Fall back
+            # to it so the phone is listed and ringable instead of silently
+            # disappearing from the device list.
+            if not canonic_ids:
+                phone_id = device.identifierInformation.phoneInformation.phoneInformationField1
+                if phone_id:
+                    canonic_ids = [DeviceUpdate_pb2.CanonicId(id=str(phone_id))]
         else:
             canonic_ids = device.identifierInformation.canonicIds.canonicId
         device_name = device.userDefinedDeviceName

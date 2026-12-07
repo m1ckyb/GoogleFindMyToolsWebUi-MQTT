@@ -192,6 +192,39 @@ def test_get_canonic_ids_ignores_the_richer_fields_get_device_details_adds():
     assert get_canonic_ids(device_list) == [("My Tag", "tag-1", None)]
 
 
+def test_phone_without_canonic_ids_falls_back_to_android_id():
+    # Live accounts can carry a phone with an empty phoneInformation.canonicIds
+    # (a phone is not a Spot device), but a 64-bit Android ID is always there.
+    # Before the fallback the inner loop had nothing to iterate and the phone
+    # silently disappeared from every device list.
+    device = DeviceUpdate_pb2.DeviceMetadata()
+    device.identifierInformation.type = DeviceUpdate_pb2.IDENTIFIER_ANDROID
+    device.identifierInformation.phoneInformation.phoneInformationField1 = 3827196246389519543
+    device.userDefinedDeviceName = "Pixel 11 Pro XL"
+    device.hardwareInfo.manufacturer = "Google"
+    device.hardwareInfo.model = "Pixel 11 Pro XL"
+
+    device_list = DeviceUpdate_pb2.DevicesList()
+    device_list.deviceMetadata.append(device)
+
+    [detail] = get_device_details(device_list)
+    assert detail["canonic_id"] == "3827196246389519543"
+    assert detail["is_phone"] is True
+    assert detail["manufacturer"] == "Google"
+    assert get_canonic_ids(device_list) == [("Pixel 11 Pro XL", "3827196246389519543", None)]
+
+
+def test_phone_canonic_ids_take_precedence_over_android_id():
+    device = _phone_device("phone-1", "My Phone", last_seen=None)
+    device.identifierInformation.phoneInformation.phoneInformationField1 = 3827196246389519543
+
+    device_list = DeviceUpdate_pb2.DevicesList()
+    device_list.deviceMetadata.append(device)
+
+    [detail] = get_device_details(device_list)
+    assert detail["canonic_id"] == "phone-1"
+
+
 def test_custom_message_formatter_handles_repeated_messages():
     # protobuf 7 removed FieldDescriptor.label, which this formatter used to
     # tell repeated fields apart; this broke the debug export's text dumps.

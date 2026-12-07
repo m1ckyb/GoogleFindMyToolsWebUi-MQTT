@@ -68,6 +68,16 @@ def _status_name(status_value):
 
 def decrypt_location_response_locations(device_update_protobuf, name="tracker"):
 
+    # Phones are ring-only (see mqtt_publisher.publish_discovery): a phone
+    # carries no Spot registration/EIK, so retrieve_identity_key below could
+    # only raise. No location reports are expected for one either - bail out
+    # cleanly if Google ever hands one back instead of failing the whole
+    # locate with a decrypt error.
+    if (device_update_protobuf.deviceMetadata.identifierInformation.type
+            == DeviceUpdate_pb2.IDENTIFIER_ANDROID):
+        logger.info("No Spot location reports for phone %s (phones are ring-only).", name)
+        return []
+
     device_registration = device_update_protobuf.deviceMetadata.information.deviceRegistration
 
     identity_key = retrieve_identity_key(device_registration)
