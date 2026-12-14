@@ -236,3 +236,52 @@ def test_log_startup_status_replays_the_mqtt_outcome(monkeypatch, caplog):
     with caplog.at_level("WARNING", logger="webui.ha_addon"):
         ha_addon.log_startup_status()
     assert "distinctive-message" in caplog.text
+
+
+def test_custom_mqtt_host_from_options(monkeypatch):
+    """Add-on options for a custom MQTT broker override the Supervisor lookup."""
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "token")
+    # Ensure no pre-existing MQTT env vars
+    for name in ("MQTT_HOST", "MQTT_PORT", "MQTT_USERNAME", "MQTT_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+
+    options = {
+        "mqtt_enabled": True,
+        "mqtt_host": "mqtt.example.com",
+        "mqtt_port": 8883,
+        "mqtt_username": "user",
+        "mqtt_password": "pass",
+        "mqtt_topic_prefix": "custom",
+    }
+    result = ha_addon.apply_addon_options(options)
+
+    assert result == options
+    assert os.environ["MQTT_HOST"] == "mqtt.example.com"
+    assert os.environ["MQTT_PORT"] == "8883"
+    assert os.environ["MQTT_USERNAME"] == "user"
+    assert os.environ["MQTT_PASSWORD"] == "pass"
+    assert os.environ["MQTT_TOPIC_PREFIX"] == "custom"
+    assert ha_addon._status["mqtt"] == (
+        "info",
+        "Using MQTT broker from add-on options: mqtt.example.com:8883",
+    )
+
+
+def test_empty_mqtt_host_falls_back_to_supervisor(monkeypatch):
+    """Blank mqtt_host defers to the Supervisor's MQTT integration."""
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "token")
+    for name in ("MQTT_HOST", "MQTT_PORT", "MQTT_USERNAME", "MQTT_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+
+    monkeypatch.setattr(ha_addon, "_supervisor_mqtt_config", lambda: {
+        "host": "supervisor-broker",
+        "port": 1883,
+        "username": "ha",
+        "password": "secret",
+    })
+
+    options = {"mqtt_enabled": True, "mqtt_host": ""}
+    ha_addon.apply_addon_options(options)
+
+    assert os.environ["MQTT_HOST"] == "supervisor-broker"
+    assert ha_addon._status["mqtt"][1].startswith("Using Home Assistant's MQTT broker")

@@ -105,7 +105,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="GoogleFindMyToolsWebUi+MQTT",
-    version="2026.12.9",
+    version="2026.12.10",
     lifespan=lifespan,
 )
 app.add_middleware(BasicAuthMiddleware)

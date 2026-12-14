@@ -5,3 +5,15 @@ configuration:
   mqtt_topic_prefix:
     name: MQTT topic prefix
     description: Prefix for all MQTT topics and Home Assistant discovery messages.
+  mqtt_host:
+    name: MQTT broker host
+    description: Custom MQTT broker hostname or IP. Leave empty to use Home Assistant's MQTT integration.
+  mqtt_port:
+    name: MQTT broker port
+    description: Port for the MQTT broker (default 1883).
+  mqtt_username:
+    name: MQTT username
+    description: Username for the MQTT broker (if required).
+  mqtt_password:
+    name: MQTT password
+    description: Password for the MQTT broker (if required).

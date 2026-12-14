@@ -164,7 +164,28 @@ def apply_addon_options(options: dict | None = None) -> dict:
         return {}
 
     if options.get("mqtt_enabled", True):
-        _apply_mqtt_service()
+        # Apply custom MQTT connection details from add-on options first.
+        # These override the Supervisor's service lookup, so users with an
+        # external MQTT broker don't need HA's MQTT integration.
+        custom_host = str(options.get("mqtt_host") or "").strip()
+        if custom_host:
+            os.environ["MQTT_HOST"] = custom_host
+            port = options.get("mqtt_port")
+            if port:
+                os.environ["MQTT_PORT"] = str(port)
+            username = str(options.get("mqtt_username") or "").strip()
+            if username:
+                os.environ["MQTT_USERNAME"] = username
+            password = str(options.get("mqtt_password") or "")
+            if password:
+                os.environ["MQTT_PASSWORD"] = password
+            _status["mqtt"] = (
+                "info",
+                f"Using MQTT broker from add-on options: {custom_host}:{port or 1883}",
+            )
+        else:
+            # No custom host - try Home Assistant's MQTT integration.
+            _apply_mqtt_service()
         # Let an explicitly configured prefix win over the default. Strip the
         # slashes here; mqtt_publisher.py also strips them, but doing it once
         # keeps the value readable in logs.

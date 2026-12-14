@@ -1,5 +1,5 @@
 name: "Google Find My Tools WebUI+MQTT"
-version: "2026.12.9"
+version: "2026.12.10"
 slug: googlefindmytools
 description: "Google Find My Device tracker and phone ringer, with MQTT discovery for Home Assistant"
 url: "https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT"
@@ -37,10 +37,18 @@ services:
 options:
   mqtt_enabled: true
   mqtt_topic_prefix: googlefindmy
+  mqtt_host: ""
+  mqtt_port: 1883
+  mqtt_username: ""
+  mqtt_password: ""
 
 schema:
   mqtt_enabled: bool
   mqtt_topic_prefix: str(1,64)?
+  mqtt_host: str?
+  mqtt_port: int(1,65535)?
+  mqtt_username: str?
+  mqtt_password: password?
 
 environment:
   GFMT_DATA_DIR: /data
