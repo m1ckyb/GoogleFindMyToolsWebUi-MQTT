@@ -1,31 +1,29 @@
 :root {
-  /* Dracula, exact, for the dark build below; this light build keeps the
-     same hue identities (purple/pink/cyan/success/warning/danger) turned up
-     in saturation/darkened to hold contrast on a light ground, rather than
-     being an unrelated palette - see this design's own mockup for the
-     side-by-side swatches it was built from. */
-  --bg: #f7f6fb;
+  /* Teal/cyan theme for light mode - distinct from upstream's Dracula purple.
+     The dark mode below keeps the same hue identities (teal/pink/cyan/success/warning/danger)
+     turned up in saturation/darkened to hold contrast on a dark ground. */
+  --bg: #f5f7fa;
   --surface: #ffffff;
-  --surface-alt: #eeecf6;
-  --border: #ddd9ec;
-  --text: #262736;
-  --text-muted: #5b5f86;
-  --primary: #7c4fd6;
-  --primary-hover: #6a3dc0;
+  --surface-alt: #e8ecf1;
+  --border: #d1d9e6;
+  --text: #1e293b;
+  --text-muted: #64748b;
+  --primary: #00b894;
+  --primary-hover: #00a381;
   --primary-contrast: #ffffff;
-  --danger: #d6342f;
-  --success: #1f8f45;
-  --warning: #b5610a;
-  --purple: #7c4fd6;
-  --pink: #c22989;
-  --info: #0f7f93;
+  --danger: #e74c3c;
+  --success: #27ae60;
+  --warning: #f39c12;
+  --purple: #6c5ce7;
+  --pink: #e84393;
+  --info: #0984e3;
   --radius: 10px;
   --radius-sm: 6px;
   --radius-lg: 14px;
   --radius-pill: 999px;
-  --shadow: 0 1px 2px rgba(38, 27, 60, 0.06), 0 1px 3px rgba(38, 27, 60, 0.08);
-  --shadow-md: 0 4px 10px rgba(38, 27, 60, 0.08), 0 2px 4px rgba(38, 27, 60, 0.06);
-  --shadow-lg: 0 12px 28px rgba(38, 27, 60, 0.16), 0 4px 8px rgba(38, 27, 60, 0.08);
+  --shadow: 0 1px 2px rgba(30, 41, 59, 0.06), 0 1px 3px rgba(30, 41, 59, 0.08);
+  --shadow-md: 0 4px 10px rgba(30, 41, 59, 0.08), 0 2px 4px rgba(30, 41, 59, 0.06);
+  --shadow-lg: 0 12px 28px rgba(30, 41, 59, 0.16), 0 4px 8px rgba(30, 41, 59, 0.08);
 
   /* 4px-based rem steps, following the values already scattered through
      this file (0.3/0.4/0.5/0.6/0.75/0.85rem etc.) rather than a generic
@@ -76,54 +74,53 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-/* Dracula, exact: bd93f9 purple / ff79c6 pink / 8be9fd cyan / 50fa7b green /
-   ffb86c orange / ff5555 red on 282a36/343746/44475a. Guarded with
-   :not([data-theme="light"]) so an explicit Light choice (see the theme
-   switch in base.html) beats the OS/browser dark preference; the identical
-   values are repeated below under :root[data-theme="dark"] so an explicit
-   Dark choice wins even when the OS preference is light. */
+/* Teal/cyan primary for dark mode, distinct from upstream's Dracula purple.
+   Guarded with :not([data-theme="light"]) so an explicit Light choice beats
+   the OS/browser dark preference; the identical values are repeated below
+   under :root[data-theme="dark"] so an explicit Dark choice wins even when
+   the OS preference is light. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #282a36;
-    --surface: #343746;
-    --surface-alt: #21222c;
-    --border: #44475a;
-    --text: #f8f8f2;
-    --text-muted: #6272a4;
-    --primary: #bd93f9;
-    --primary-hover: #cdaafa;
-    --primary-contrast: #1c1324;
-    --danger: #ff5555;
-    --success: #50fa7b;
-    --warning: #ffb86c;
-    --purple: #bd93f9;
-    --pink: #ff79c6;
-    --info: #8be9fd;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);
-    --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.45), 0 4px 10px rgba(0, 0, 0, 0.35);
+    --bg: #1a1f2e;
+    --surface: #242b3d;
+    --surface-alt: #1e2433;
+    --border: #3a4259;
+    --text: #e4e7f1;
+    --text-muted: #7a82a6;
+    --primary: #00d4aa;
+    --primary-hover: #00f0c0;
+    --primary-contrast: #0a0f1a;
+    --danger: #ff4757;
+    --success: #2ed573;
+    --warning: #ffa502;
+    --purple: #a29bfe;
+    --pink: #fd79a8;
+    --info: #74b9ff;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.4);
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #282a36;
-  --surface: #343746;
-  --surface-alt: #21222c;
-  --border: #44475a;
-  --text: #f8f8f2;
-  --text-muted: #6272a4;
-  --primary: #bd93f9;
-  --primary-hover: #cdaafa;
-  --primary-contrast: #1c1324;
-  --danger: #ff5555;
-  --success: #50fa7b;
-  --warning: #ffb86c;
-  --purple: #bd93f9;
-  --pink: #ff79c6;
-  --info: #8be9fd;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.45), 0 4px 10px rgba(0, 0, 0, 0.35);
+  --bg: #1a1f2e;
+  --surface: #242b3d;
+  --surface-alt: #1e2433;
+  --border: #3a4259;
+  --text: #e4e7f1;
+  --text-muted: #7a82a6;
+  --primary: #00d4aa;
+  --primary-hover: #00f0c0;
+  --primary-contrast: #0a0f1a;
+  --danger: #ff4757;
+  --success: #2ed573;
+  --warning: #ffa502;
+  --purple: #a29bfe;
+  --pink: #fd79a8;
+  --info: #74b9ff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.4);
 }
 
 * {

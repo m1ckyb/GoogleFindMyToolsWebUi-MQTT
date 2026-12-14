@@ -99,6 +99,22 @@ table[data-table-id="logs"] tbody tr td:first-child {
   font-size: 0.8rem;
 }
 
+/* MQTT Polling section - match Alerts styling */
+.device-mqtt {
+  background: none;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  margin-top: 0.3rem;
+  max-width: 32rem;
+}
+
+.device-mqtt > summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: 0.8rem;
+}
+
 .duration-field {
   display: inline-flex;
   gap: 0.4rem;
