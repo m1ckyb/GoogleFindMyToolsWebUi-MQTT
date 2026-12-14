@@ -132,18 +132,18 @@ def test_backup_filename_shape():
     assert name.endswith(".zip")
 
 
-def test_settings_page_shows_backup_and_restore(client):
-    resp = client.get("/settings")
+def test_config_page_shows_backup_and_restore(client):
+    resp = client.get("/auth")
     assert resp.status_code == 200
-    assert 'href="/settings/backup/export"' in resp.text
-    assert 'hx-post="/settings/backup/import"' in resp.text
+    assert 'href="/auth/backup/export"' in resp.text
+    assert 'hx-post="/auth/backup/import"' in resp.text
     assert "The backup contains your Google credentials" in resp.text
 
 
 def test_export_route_returns_zip(client, data_dir):
     (data_dir / "devices.yaml").write_text("devices: {}\n")
 
-    resp = client.get("/settings/backup/export")
+    resp = client.get("/auth/backup/export")
 
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/zip"
@@ -154,9 +154,9 @@ def test_export_route_returns_zip(client, data_dir):
 
 def test_backup_routes_404_in_demo_mode(client, monkeypatch):
     monkeypatch.setattr(demo_mode, "is_demo_mode", lambda: True)
-    assert client.get("/settings/backup/export").status_code == 404
+    assert client.get("/auth/backup/export").status_code == 404
     resp = client.post(
-        "/settings/backup/import",
+        "/auth/backup/import",
         files={"file": ("backup.zip", b"not a zip", "application/zip")},
     )
     assert resp.status_code == 404
@@ -187,7 +187,7 @@ def test_import_route_restores_and_reloads(client, data_dir, monkeypatch):
     archive = _zip({"devices.yaml": "devices: {}\n"})
 
     resp = client.post(
-        "/settings/backup/import",
+        "/auth/backup/import",
         files={"file": ("backup.zip", archive, "application/zip")},
     )
 
@@ -201,7 +201,7 @@ def test_import_route_rejects_bad_archive(client, data_dir, monkeypatch):
     _stub_reload(monkeypatch)
 
     resp = client.post(
-        "/settings/backup/import",
+        "/auth/backup/import",
         files={"file": ("backup.zip", b"not a zip", "application/zip")},
     )
 
@@ -214,7 +214,7 @@ def test_import_route_rejects_non_zip_filename(client, data_dir, monkeypatch):
     _stub_reload(monkeypatch)
 
     resp = client.post(
-        "/settings/backup/import",
+        "/auth/backup/import",
         files={"file": ("backup.tar", b"anything", "application/x-tar")},
     )
 

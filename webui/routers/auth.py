@@ -1,16 +1,21 @@
+import asyncio
+import logging
 from collections.abc import Callable
 from itertools import zip_longest
 from typing import Any
 
 import yaml
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.responses import Response
 
 from Auth.fcm_receiver import FcmReceiver
 from Auth.token_cache import clear_all_cached_values, get_cached_value
-from webui import browser_provisioning, demo_data, demo_mode, notify, settings_store
+from webui import backup, browser_provisioning, config, demo_data, demo_mode, device_store, mqtt_poller, notify, scheduler, settings_store
 from webui.auth_state import is_logged_in
 from webui.deps import query_gate
 from webui.templating import templates
+
+logger = logging.getLogger("webui.routers.auth")
 
 _SEMANTIC_MATCH_MODES = ("full", "partial")
 
@@ -317,3 +322,69 @@ async def auth_login_poll():
     if demo_mode.is_demo_mode():
         return _DEMO_LOGIN_DISABLED_STATE
     return browser_provisioning.get_state()
+
+
+def _backup_result(request: Request, *, restored: list[str] | None = None, error: str | None = None, status_code: int = 200):
+    return templates.TemplateResponse(
+        request,
+        "auth/_backup_result.html",
+        {"restored": restored or [], "error": error, "data_dir": str(config.DATA_DIR)},
+        status_code=status_code,
+    )
+
+
+@router.get("/auth/backup/export")
+async def export_backup(request: Request):
+    if demo_mode.is_demo_mode():
+        return _backup_result(request, error="Backup is disabled on this demo instance.", status_code=404)
+    archive = await asyncio.to_thread(backup.create_backup)
+    filename = backup.backup_filename()
+    return Response(
+        archive,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/auth/backup/import")
+async def import_backup(request: Request, file: UploadFile = File(...)):
+    if demo_mode.is_demo_mode():
+        return _backup_result(request, error="Backup is disabled on this demo instance.", status_code=404)
+
+    if not (file.filename or "").lower().endswith(".zip"):
+        return _backup_result(request, error="Choose the .zip file downloaded from Export.", status_code=400)
+
+    content = await file.read(backup.MAX_ARCHIVE_BYTES + 1)
+    if len(content) > backup.MAX_ARCHIVE_BYTES:
+        return _backup_result(request, error="Backup is too large.", status_code=400)
+
+    try:
+        restored = await asyncio.to_thread(backup.restore_backup, content)
+    except ValueError as e:
+        return _backup_result(request, error=str(e), status_code=400)
+    except OSError as e:
+        logger.exception("Backup restore failed while writing files")
+        return _backup_result(request, error=f"Could not write the restored files: {e}", status_code=500)
+
+    # Reload app state from the restored files.
+    try:
+        device_store.invalidate_cache()
+        scheduler.stop_all()
+        scheduler.start_all()
+    except Exception:
+        logger.exception("Restarting forwarding scheduler after restore failed")
+    try:
+        mqtt_poller.stop_all_polling()
+        await mqtt_poller.start_all_enabled()
+    except Exception:
+        logger.exception("Restarting MQTT polling after restore failed")
+    try:
+        notify.configure_apprise_logging(env=settings_store.apprise_env())
+    except Exception:
+        logger.exception("Reloading Apprise notification settings after restore failed")
+
+    logger.info("Restored %d data file(s) from a backup: %s", len(restored), ", ".join(restored))
+    return _backup_result(request, restored=restored)

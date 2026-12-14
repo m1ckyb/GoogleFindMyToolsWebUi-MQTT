@@ -1,10 +1,8 @@
 """Export/import every piece of persistent app state as one zip.
 
-Routes live under /settings alongside the rest of the configuration UI.
-No Google sign-in is required - the BasicAuthMiddleware protects these at
-the HTTP level, and restoring a backup before sign-in is exactly what a
-new install needs (the backup contains the Google credentials). See
-webui/backup.py for what's included and the validation rules.
+Routes live under /settings so they share the Settings page's login gate and
+sit next to the rest of the configuration UI. See webui/backup.py for what's
+included and the validation rules.
 """
 
 import asyncio
@@ -14,6 +12,7 @@ from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 
 from webui import backup, config, demo_mode, device_store, mqtt_poller, notify, scheduler, settings_store
+from webui.auth_state import login_required
 from webui.templating import templates
 
 logger = logging.getLogger("webui.routers.backup")
@@ -31,6 +30,7 @@ def _require_not_demo() -> None:
 
 
 @router.get("/settings/backup/export")
+@login_required
 async def export_backup(request: Request):
     _require_not_demo()
     archive = await asyncio.to_thread(backup.create_backup)
@@ -55,6 +55,7 @@ def _result(request: Request, *, restored: list[str] | None = None, error: str |
 
 
 @router.post("/settings/backup/import")
+@login_required
 async def import_backup(request: Request, file: UploadFile = File(...)):
     _require_not_demo()
 

@@ -1,0 +1,18 @@
+{% if error %}
+  <p class="form-error" role="alert">
+    <svg class="icon icon-sm"><use href="#i-alert"/></svg>
+    Restore failed: {{ error }}
+  </p>
+{% else %}
+  <p class="endpoint-status endpoint-status--ok">
+    <svg class="icon icon-sm"><use href="#i-check"/></svg>
+    Restored {{ restored | length }} file{{ "" if restored | length == 1 else "s" }}. Forwarding and MQTT polling
+    were reloaded from the restored settings.
+  </p>
+  <p class="field-hint">
+    Restored: {{ restored | join(", ") }}.
+    If Google credentials were restored with a different <code>SECRETS_ENCRYPTION_KEY</code>, they can't be
+    decrypted - sign in again on the Config page. The previous files were kept in
+    <code>{{ data_dir }}/.pre-import-backup/</code> for safety.
+  </p>
+{% endif %}
