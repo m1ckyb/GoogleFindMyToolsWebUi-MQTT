@@ -147,7 +147,7 @@
         </span>
       </summary>
 
-      <form hx-post="/devices/{{ device.canonic_id }}/mqtt-polling" hx-target="this" hx-swap="innerHTML">
+      <form hx-post="/devices/{{ device.canonic_id }}/mqtt-polling" hx-target="#device-table" hx-swap="innerHTML">
         <label class="checkbox-label">
           <input type="checkbox" name="enabled" value="1" {% if device.mqtt_cfg.enabled %}checked{% endif %}>
           Enable MQTT polling for this device
