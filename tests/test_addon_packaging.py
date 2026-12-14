@@ -63,7 +63,8 @@ def test_mqtt_service_is_requested():
 
 def test_watchdog_and_sidebar_panel_are_configured():
     config = _config()
-    assert config["watchdog"] is True
+    assert config["watchdog"].startswith("http://[HOST]:")
+    assert "/health" in config["watchdog"]
     assert config["ingress_stream"] is True
     assert config["panel_title"]
     assert config["panel_icon"].startswith("mdi:")

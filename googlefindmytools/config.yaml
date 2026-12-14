@@ -22,8 +22,8 @@ ingress_port: 4321
 # Let backup .zip uploads stream through instead of being buffered by the
 # Supervisor first.
 ingress_stream: true
-# Restart automatically if the app stops answering its health check.
-watchdog: true
+# Health check URL for the watchdog - restart the app if it stops responding.
+watchdog: "http://[HOST]:[PORT:4321]/health"
 panel_icon: mdi:map-marker-radius
 panel_title: "Find My Tools"
 
