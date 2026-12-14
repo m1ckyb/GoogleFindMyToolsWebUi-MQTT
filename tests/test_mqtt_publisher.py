@@ -45,6 +45,32 @@ def test_get_config_disabled(monkeypatch):
     assert config is None
 
 
+@patch("mqtt_publisher.mqtt.Client")
+def test_ensure_client_retries_after_mqtt_is_configured_later(mock_client_class, monkeypatch):
+    """A missing broker must not be cached as "permanently disabled"."""
+    import mqtt_publisher
+
+    monkeypatch.delenv("MQTT_HOST", raising=False)
+    mqtt_publisher._mqtt_client = None
+    mqtt_publisher._configured = False
+    mqtt_publisher._discovered_devices.clear()
+    mqtt_publisher._device_registry.clear()
+
+    assert mqtt_publisher._ensure_client() is None
+    assert mqtt_publisher._configured is False
+
+    # The add-on bridge fills this in after the Supervisor knows the broker.
+    monkeypatch.setenv("MQTT_HOST", "core-mosquitto")
+    mock_client = Mock()
+    mock_client_class.return_value = mock_client
+
+    assert mqtt_publisher._ensure_client() is mock_client
+    mock_client.connect.assert_called_once_with("core-mosquitto", 1883, keepalive=60)
+
+    mqtt_publisher._mqtt_client = None
+    mqtt_publisher._configured = False
+
+
 def test_sanitize_topic():
     """Test topic sanitization."""
     assert _sanitize_topic("Michael's Wallet") == "Michael_s_Wallet"

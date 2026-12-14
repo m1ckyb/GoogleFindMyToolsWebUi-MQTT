@@ -152,6 +152,21 @@ def save(data: dict):
         _save_unlocked(data)
 
 
+def invalidate_cache() -> None:
+    """Force the next load() to re-read devices.yaml from disk.
+
+    Normally the mtime check in _load_unlocked() is enough, but a backup
+    restore can replace the file with identical size/mtime metadata on a
+    coarse filesystem; clearing the cache makes the restored state visible
+    immediately and unconditionally.
+    """
+    global _cached_data, _cached_mtime_ns, _cached_path
+    with _lock:
+        _cached_data = None
+        _cached_mtime_ns = None
+        _cached_path = None
+
+
 def mutate_device(canonic_id: str, fn: Callable[[dict], None]) -> dict:
     """Read-modify-write a single device's entry under one lock. fn mutates
     the entry (a fresh copy, safe to modify in place) - only persists if fn

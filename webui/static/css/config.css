@@ -131,3 +131,23 @@ details ul {
   height: min(600px, 70vh);
   border: 1px solid #ccc;
 }
+
+/* Backup & restore card on the Forwarding Settings page - same card look
+   as .diagnostic-info in this file, kept together with the other
+   configuration-page-only styles. */
+.backup-restore {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  margin-top: 1rem;
+  box-shadow: var(--shadow);
+}
+
+.backup-restore h2 {
+  margin-top: 0;
+}
+
+.backup-import {
+  margin-top: 0.75rem;
+}

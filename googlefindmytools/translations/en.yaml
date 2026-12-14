@@ -1,0 +1,7 @@
+configuration:
+  mqtt_enabled:
+    name: MQTT
+    description: Publish devices to Home Assistant through its MQTT integration.
+  mqtt_topic_prefix:
+    name: MQTT topic prefix
+    description: Prefix for all MQTT topics and Home Assistant discovery messages.

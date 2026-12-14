@@ -17,6 +17,7 @@ from webui import (
     eid_upload,
     esp_idf_provisioning,
     firmware_build,
+    ha_addon,
     log_capture,
     mqtt_poller,
     notify,
@@ -27,8 +28,10 @@ from webui import (
 )
 from webui.auth_middleware import BasicAuthMiddleware
 from webui.forwarders import config_store
+from webui.ingress import IngressPrefixMiddleware
 from webui.routers import (
     auth,
+    backup,
     debug_export,
     devices,
     firmware,
@@ -53,6 +56,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 # httpx logs every request's full URL at INFO, and a forwarding URL can carry
 # an access token and the coordinates being forwarded.
 logging.getLogger("httpx").setLevel(logging.WARNING)
+# replays what webui.ha_addon decided at import time, when no log handler existed yet
+ha_addon.log_startup_status()
 
 BASE_DIR = pathlib.Path(__file__).parent
 
@@ -100,10 +105,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="GoogleFindMyToolsWebUi+MQTT",
-    version="2026.12.5",
+    version="2026.12.6",
     lifespan=lifespan,
 )
 app.add_middleware(BasicAuthMiddleware)
+# Outermost (added last): also fixes links in a 401 response's HTML and
+# redirects from routes that ran after BasicAuth let them through.
+app.add_middleware(IngressPrefixMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 app.include_router(devices.router)
@@ -113,6 +121,7 @@ app.include_router(register.router)
 app.include_router(firmware.router)
 app.include_router(auth.router)
 app.include_router(debug_export.router)
+app.include_router(backup.router)
 app.include_router(settings.router)
 app.include_router(logs.router)
 app.include_router(metrics.router)

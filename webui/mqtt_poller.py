@@ -7,6 +7,7 @@ location updates without needing to configure forwarding endpoints.
 
 import asyncio
 import logging
+import os
 import time
 from typing import Any
 
@@ -198,6 +199,14 @@ async def _account_status_loop() -> None:
     while True:
         try:
             from mqtt_publisher import publish_account_status
+            from webui import ha_addon
+
+            # In an add-on the broker details come from the Supervisor and can
+            # legitimately be missing on the first pass (Mosquitto is still
+            # booting). Retry off-loop so a slow Supervisor never stalls this
+            # periodic task.
+            if not os.environ.get("MQTT_HOST"):
+                await asyncio.to_thread(ha_addon.ensure_mqtt_configured)
 
             publish_account_status()
         except Exception as exc:  # noqa: BLE001 - a publish failure must not kill the loop

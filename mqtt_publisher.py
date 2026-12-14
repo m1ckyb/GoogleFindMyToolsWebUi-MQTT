@@ -37,6 +37,7 @@ Command topics (for button entities):
 import json
 import logging
 import os
+import threading
 from datetime import UTC, datetime
 from typing import Any
 
@@ -285,6 +286,9 @@ def _on_message(client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> No
 # MQTT client singleton
 _mqtt_client: mqtt.Client | None = None
 _configured = False
+# Reentrant: _ensure_client() calls publish_webui_discovery(), which calls
+# _ensure_client() again on the same thread.
+_init_lock = threading.RLock()
 _discovered_devices: set[str] = set()  # Track which devices have been registered in HA
 _device_registry: dict[str, dict[str, Any]] = {}  # sanitized_name -> {device_id, device_name, is_phone}
 _main_loop = None  # Store reference to main event loop for cross-thread scheduling
@@ -326,63 +330,75 @@ def _sanitize_device_id(device_id: str) -> str:
 
 
 def _ensure_client() -> mqtt.Client | None:
-    """Initialize and connect the MQTT client if configured."""
+    """Initialize and connect the MQTT client if configured.
+
+    Nothing is cached on failure: an unset MQTT_HOST or a refused connect
+    leaves ``_configured`` False, so the next publish retries instead of
+    silently staying offline forever. That matters most in a Home Assistant
+    add-on, where this app and the Mosquitto broker can both be starting at
+    boot and the broker's service registration may not be readable yet.
+    """
     global _mqtt_client, _configured, _main_loop
-    
+
     if _configured:
         return _mqtt_client
-    
-    _configured = True
-    config = _get_config()
-    if not config:
-        logger.debug("MQTT disabled (MQTT_HOST not set)")
-        return None
-    
-    # Capture the event loop reference if we're in the main thread
-    # This allows us to schedule async tasks from MQTT callbacks
-    try:
-        import asyncio
-        _main_loop = asyncio.get_event_loop()
-        if not _main_loop.is_running():
+
+    with _init_lock:
+        if _configured:
+            return _mqtt_client
+
+        config = _get_config()
+        if not config:
+            logger.debug("MQTT disabled (MQTT_HOST not set)")
+            return None
+
+        _configured = True
+
+        # Capture the event loop reference if we're in the main thread
+        # This allows us to schedule async tasks from MQTT callbacks
+        try:
+            import asyncio
+            _main_loop = asyncio.get_running_loop()
+        except RuntimeError:
             _main_loop = None
-    except Exception:
-        _main_loop = None
-    
-    logger.info(
-        "Connecting to MQTT broker %s:%s as user '%s'",
-        config["host"],
-        config["port"],
-        config["username"] or "(anonymous)",
-    )
-    
-    client = mqtt.Client(protocol=mqtt.MQTTv311)
-    if config["username"]:
-        client.username_pw_set(config["username"], config["password"])
 
-    # Last will: if the WebUI disappears without a clean disconnect, Home
-    # Assistant marks the parent device's status sensor as offline.
-    client.will_set(
-        f"{config['topic_prefix']}/webui/status",
-        "offline",
-        qos=1,
-        retain=True,
-    )
+        logger.info(
+            "Connecting to MQTT broker %s:%s as user '%s'",
+            config["host"],
+            config["port"],
+            config["username"] or "(anonymous)",
+        )
 
-    try:
-        client.connect(config["host"], config["port"], keepalive=60)
-        client.loop_start()
-        
-        # Set up message handler for commands
-        client.on_message = _on_message
-        
-        _mqtt_client = client
-        logger.info("MQTT client connected successfully")
-        # Publish WebUI discovery on first connect
-        publish_webui_discovery()
-        return client
-    except Exception as exc:
-        logger.error("Failed to connect to MQTT broker: %s", exc)
-        return None
+        client = mqtt.Client(protocol=mqtt.MQTTv311)
+        if config["username"]:
+            client.username_pw_set(config["username"], config["password"])
+
+        # Last will: if the WebUI disappears without a clean disconnect, Home
+        # Assistant marks the parent device's status sensor as offline.
+        client.will_set(
+            f"{config['topic_prefix']}/webui/status",
+            "offline",
+            qos=1,
+            retain=True,
+        )
+
+        try:
+            client.connect(config["host"], config["port"], keepalive=60)
+            client.loop_start()
+
+            # Set up message handler for commands
+            client.on_message = _on_message
+
+            _mqtt_client = client
+            logger.info("MQTT client connected successfully")
+            # Publish WebUI discovery on first connect
+            publish_webui_discovery()
+            return client
+        except Exception as exc:
+            logger.error("Failed to connect to MQTT broker: %s", exc)
+            _mqtt_client = None
+            _configured = False
+            return None
 
 
 def publish_discovery(

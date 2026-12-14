@@ -320,7 +320,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (socket && socket.readyState <= WebSocket.OPEN) return;
 
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    socket = new WebSocket(`${proto}//${location.host}/ws/firmware`);
+    socket = new WebSocket(`${proto}//${location.host}${window.gfmtUrl("/ws/firmware")}`);
     socket.onmessage = (event) => {
       const msg = JSON.parse(event.data);
       if (msg.type === "firmware") handleUpdate(msg);
@@ -385,7 +385,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function pollState() {
     ensureSocket();
     try {
-      const resp = await fetch("/firmware/build/poll");
+      const resp = await fetch(window.gfmtUrl("/firmware/build/poll"));
       const state = await resp.json();
       if (state.phase && state.phase !== "idle") {
         handleUpdate({ type: "firmware", ...state });
@@ -410,7 +410,7 @@ document.addEventListener("DOMContentLoaded", () => {
     lastPhase = null;
     ensureSocket();
 
-    const resp = await fetch("/firmware/build/start", {
+    const resp = await fetch(window.gfmtUrl("/firmware/build/start"), {
       method: "POST",
       body: new FormData(form),
     });
@@ -704,7 +704,7 @@ document.addEventListener("DOMContentLoaded", () => {
       flashNote.textContent = detectedChip
         ? `Detected ${detectedChip} - matches built firmware. Downloading...`
         : "Downloading built firmware...";
-      const buf = await (await fetch("/firmware/build/download")).arrayBuffer();
+      const buf = await (await fetch(window.gfmtUrl("/firmware/build/download"))).arrayBuffer();
       const binaryStr = Array.from(new Uint8Array(buf), (b) => String.fromCharCode(b)).join("");
 
       flashNote.textContent = "Flashing... do not disconnect the device.";

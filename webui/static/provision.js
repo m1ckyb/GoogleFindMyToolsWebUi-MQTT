@@ -32,7 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (socket && socket.readyState <= WebSocket.OPEN) return;
 
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    socket = new WebSocket(`${proto}//${location.host}/ws/provision`);
+    socket = new WebSocket(`${proto}//${location.host}${window.gfmtUrl("/ws/provision")}`);
     socket.onmessage = (event) => {
       const msg = JSON.parse(event.data);
       if (msg.type === "provision") handleUpdate(msg);
@@ -87,7 +87,7 @@ document.addEventListener("DOMContentLoaded", () => {
         vncContainer.innerHTML =
           "<p>Complete the Google sign-in below:</p>" +
           '<iframe title="Embedded Chrome login" class="vnc-frame" ' +
-          'src="/vnc/vnc.html?autoconnect=true&resize=scale&path=websockify"></iframe>';
+          'src="' + window.gfmtUrl("/vnc/vnc.html?autoconnect=true&resize=scale&path=websockify") + '"></iframe>';
         vncContainer.dataset.shown = "1";
       }
     } else if (msg.phase === "done") {
@@ -98,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // The progress panel's job ends here too - its last message would
       // otherwise sit on screen forever since nothing else ever clears it.
       panel.hidden = true;
-      fetch("/auth/status")
+      fetch(window.gfmtUrl("/auth/status"))
         .then(resp => resp.text())
         .then(html => { loginStatus.innerHTML = html; })
         .catch(() => { loginStatus.innerHTML = "<p>Signed in.</p>"; });
@@ -113,7 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function pollState() {
     ensureSocket();
     try {
-      const resp = await fetch("/auth/login/poll");
+      const resp = await fetch(window.gfmtUrl("/auth/login/poll"));
       const state = await resp.json();
       if (state.phase && state.phase !== "idle") {
         handleUpdate({ type: "provision", ...state });
@@ -146,7 +146,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ensureSocket();
 
     try {
-      const resp = await fetch("/auth/login/start", { method: "POST" });
+      const resp = await fetch(window.gfmtUrl("/auth/login/start"), { method: "POST" });
       if (!resp.ok) throw new Error(`Server returned ${resp.status}`);
       const data = await resp.json();
       if (data.state) handleUpdate({ type: "provision", ...data.state });

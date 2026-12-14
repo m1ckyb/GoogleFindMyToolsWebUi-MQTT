@@ -2,6 +2,8 @@ import os
 import pathlib
 import time
 
+from webui import ha_addon  # noqa: F401 - maps HA add-on options to env vars before any getenv below
+
 # noVNC/websockify run in this same container (webui/browser_provisioning.py),
 # proxied through our own origin (webui/routers/vnc_proxy.py), not exposed directly.
 BROWSER_NOVNC_URL = os.environ.get("BROWSER_NOVNC_URL", "http://localhost:6901")

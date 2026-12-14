@@ -7,6 +7,7 @@ from starlette.requests import Request
 
 from webui import config, demo_mode, scheduler, staleness
 from webui.colors import location_color
+from webui.ingress import request_prefix
 
 BASE_DIR = pathlib.Path(__file__).parent
 
@@ -98,6 +99,11 @@ def _build_info(request: Request) -> dict:
         # Mirrors BasicAuthMiddleware._enabled() exactly - drives the
         # unprotected-webui banner in base.html.
         "http_auth_configured": bool(config.HTTP_USER and config.HTTP_PASSWORD),
+        # Home Assistant ingress path ("" outside HA) - base.html publishes
+        # this to JS so WebSocket/fetch URLs point back through ingress.
+        # Server-rendered links are handled centrally by
+        # webui/ingress.py's middleware instead of every template.
+        "ingress_prefix": request_prefix(request),
     }
 
 
@@ -117,7 +123,10 @@ _NAV_PAGES = {
 
 
 def _active_page(request: Request) -> dict:
-    return {"active_page": _NAV_PAGES.get(request.url.path)}
+    # scope["path"] is the path the app routed on. request.url.path would be
+    # that plus any Home Assistant ingress root_path, so nav highlighting
+    # would silently stop working inside the add-on.
+    return {"active_page": _NAV_PAGES.get(request.scope.get("path", ""))}
 
 
 def ping_time(ts: int | float | None) -> str:

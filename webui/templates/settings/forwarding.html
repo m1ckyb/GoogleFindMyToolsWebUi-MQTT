@@ -6,6 +6,43 @@
    endpoints per device, each on its own cron schedule, or remove all endpoints to disable
    forwarding for that device.</p>
 
+{% if not demo_mode %}
+<section class="backup-restore" aria-labelledby="backup-heading">
+  <h2 id="backup-heading">Backup &amp; restore</h2>
+  <p>Download a single zip containing all persistent app data: Google credentials, device
+     configs and locations, registered tracker keys, app settings, logs, and the optional TLS
+     key. Restoring replaces those files with the archive's contents.</p>
+  <p class="field-hint">
+    <strong>The backup contains your Google credentials.</strong> Treat it like a password.
+    Restoring on an instance using a different <code>SECRETS_ENCRYPTION_KEY</code> can't
+    decrypt the credentials - sign in again there.
+  </p>
+
+  <p>
+    <a class="btn-secondary" href="/settings/backup/export" download>
+      Download backup
+    </a>
+  </p>
+
+  <form class="backup-import" method="post" action="/settings/backup/import"
+        enctype="multipart/form-data"
+        hx-post="/settings/backup/import" hx-encoding="multipart/form-data"
+        hx-target="#backup-result" hx-swap="innerHTML"
+        hx-on::response-error="document.getElementById('backup-result').innerHTML = event.detail.xhr.responseText"
+        hx-on::after-request="if (event.detail.successful) { setTimeout(function () { window.location.reload(); }, 2000); }">
+    <label>Restore from backup (.zip)
+      <input type="file" name="file" accept=".zip,application/zip" required>
+    </label>
+    <button type="submit">Restore backup</button>
+    <p class="field-hint">The current files are copied to a hidden
+       <code>.pre-import-backup</code> folder in the data directory first, so a restore can be
+       undone if you picked the wrong archive. Forwarding and MQTT polling restart automatically,
+       and the page reloads to show the restored devices.</p>
+  </form>
+  <div id="backup-result" aria-live="polite"></div>
+</section>
+{% endif %}
+
 {% for row in rows %}
   {% include "settings/_device_row.html" %}
 {% endfor %}

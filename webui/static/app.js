@@ -318,7 +318,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function connect() {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const socket = new WebSocket(`${proto}//${location.host}/ws/locations`);
+    const socket = new WebSocket(`${proto}//${location.host}${window.gfmtUrl("/ws/locations")}`);
 
     socket.onmessage = (event) => {
       const msg = JSON.parse(event.data);

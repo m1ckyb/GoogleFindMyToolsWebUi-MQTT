@@ -116,6 +116,47 @@ Chrome and the Xvfb/x11vnc/noVNC stack needed for that one-time Google login are
 
 Building from source instead: `docker compose -f docker-compose.dev.yml up --build`.
 
+## Home Assistant Add-on
+
+This project is also available as a **Home Assistant add-on with native ingress** - it appears in the sidebar, needs no extra port, and reuses Home Assistant's own MQTT connection. (Home Assistant 2026.2 and newer call add-ons **apps**; the steps below use the current menus.)
+
+### Installation
+
+1. **Settings → Apps → Install app**, then **⋮ → Repositories**
+2. Add `https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT`
+3. Install **Google Find My Tools WebUI+MQTT**, then start it
+4. Open **Find My Tools** from the sidebar (or the **Open Web UI** button)
+5. Sign in with Google on the **Config** page
+
+### How it works
+
+- The add-on runs the same multi-architecture image as the Docker setup (`ghcr.io/m1ckyb/googlefindmytools`).
+- Home Assistant ingress proxies the web UI under `/api/hassio_ingress/<token>/` and strips that prefix before forwarding, so the app keeps listening on its own port inside the add-on. Server-rendered links, redirects, HTTP fetches and WebSockets are rewritten for the prefix automatically (see `webui/ingress.py`).
+- Because Home Assistant already terminates TLS for ingress, the add-on never serves HTTPS itself.
+- All state lives in the add-on's `/data` directory, which Home Assistant includes in its own add-on backups. The in-app **Backup & restore** section on the Forwarding Settings page adds a portable zip you can move to another install.
+
+### MQTT
+
+The add-on declares `services: [mqtt:want]`, so the Supervisor supplies the broker address and credentials from the MQTT integration - point the app at Home Assistant's Mosquitto add-on by simply installing/configuring that integration, no broker details to type.
+
+The add-on options are:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `mqtt_enabled` | `true` | Publish devices and discovery messages. |
+| `mqtt_topic_prefix` | `googlefindmy` | Prefix for all MQTT topics and discovery messages. |
+
+Changes to options require an add-on restart.
+
+### Requirements
+
+- Home Assistant **2026.12** or newer. That release sends `X-Forwarded-Prefix` and replaces any value supplied by the browser, which makes it safe to trust for ingress URLs; older releases still work through the legacy `X-Ingress-Path` header, but the add-on requires 2026.12.
+- `aarch64` or `amd64`.
+
+### First sign-in
+
+Google sign-in needs a real Chromium session. Like the Docker image, the add-on installs Chrome, Xvfb and noVNC on demand the first time you sign in - that takes roughly 30-90 seconds and needs outbound network access. The browser stack lives in the container's temporary filesystem, so it is reinstalled after the container is recreated.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and fill in what you need, or pass these directly to `docker run`/`docker compose`. Everything is optional - the defaults are a reasonable, auth-free single-user setup.

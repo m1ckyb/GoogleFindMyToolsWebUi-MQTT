@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}GoogleFindMyToolsWebUi+MQTT{% endblock %}</title>
+  {# Home Assistant ingress path ("" outside HA). Server-rendered links are
+     already prefixed by webui/ingress.py's middleware; this is for the few
+     URLs JavaScript builds itself (fetch/WebSocket), via gfmtUrl() below. #}
+  <script>
+    window.GFMT_INGRESS_PREFIX = {{ ingress_prefix | tojson }};
+    window.gfmtUrl = function (path) { return window.GFMT_INGRESS_PREFIX + path; };
+  </script>
   <link rel="icon" href="/static/favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">

@@ -1,0 +1,57 @@
+name: "Google Find My Tools WebUI+MQTT"
+version: "2026.12.6"
+slug: googlefindmytools
+description: "Google Find My Device tracker and phone ringer, with MQTT discovery for Home Assistant"
+url: "https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT"
+arch:
+  - aarch64
+  - amd64
+init: true
+image: ghcr.io/m1ckyb/googlefindmytools
+startup: application
+boot: auto
+timeout: 30
+
+# Home Assistant 2026.12+ replaces any client-supplied X-Forwarded-Prefix, so
+# the app can trust it when building ingress URLs. Older releases fall back
+# to X-Ingress-Path in webui/ingress.py.
+homeassistant: "2026.12.0"
+
+ingress: true
+ingress_port: 4321
+# Let backup .zip uploads stream through instead of being buffered by the
+# Supervisor first.
+ingress_stream: true
+# Restart automatically if the app stops answering its health check.
+watchdog: true
+panel_icon: mdi:map-marker-radius
+panel_title: "Find My Tools"
+
+# Ask the Supervisor for Home Assistant's MQTT broker credentials. They are
+# injected as MQTT_HOST/MQTT_PORT/MQTT_USERNAME/MQTT_PASSWORD; the app treats
+# an empty MQTT_HOST as "MQTT off", so this is harmless without the Mosquitto
+# broker app (formerly add-on) / MQTT integration installed.
+services:
+  - mqtt:want
+
+options:
+  mqtt_enabled: true
+  mqtt_topic_prefix: googlefindmy
+
+schema:
+  mqtt_enabled: bool
+  mqtt_topic_prefix: str(1,64)?
+
+environment:
+  GFMT_DATA_DIR: /data
+  GFMT_FIRMWARE_DIR: /firmware
+  GFMT_BROWSER_RUNTIME_DIR: /run/gfmt-browser
+  GFMT_NONINTERACTIVE: "1"
+  DISPLAY: ":99"
+
+# The YAML files are small, but stop the app while Home Assistant snapshots
+# /data so a mid-write devices.yaml can't land in a backup. Logs are already
+# covered by the app's own export if they're wanted.
+backup: cold
+backup_exclude:
+  - "*.log"

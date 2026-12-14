@@ -26,7 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
     body.set("anonymize_locations", anonymizeInput.checked ? "true" : "");
 
     try {
-      const resp = await fetch("/auth/debug-export", { method: "POST", body });
+      const resp = await fetch(window.gfmtUrl("/auth/debug-export"), { method: "POST", body });
       if (!resp.ok) {
         let message = `Server returned ${resp.status}`;
         try {
