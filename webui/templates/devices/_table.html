@@ -136,6 +136,32 @@
       </form>
     </details>
 
+    <details class="device-mqtt" title="Per-device MQTT polling - publishes location updates to MQTT broker">
+      <summary>MQTT Polling
+        <span class="mqtt-status">
+          {% if device.mqtt_cfg.enabled %}
+            <span class="log-ok" title="MQTT polling is enabled, publishing every {{ device.mqtt_cfg.interval }} seconds">Enabled</span>
+          {% else %}
+            <span class="log-skipped" title="MQTT polling is disabled for this device">Disabled</span>
+          {% endif %}
+        </span>
+      </summary>
+
+      <form hx-post="/devices/{{ device.canonic_id }}/mqtt-polling" hx-target="this" hx-swap="innerHTML">
+        <label class="checkbox-label">
+          <input type="checkbox" name="enabled" value="1" {% if device.mqtt_cfg.enabled %}checked{% endif %}>
+          Enable MQTT polling for this device
+        </label>
+
+        <label>Polling interval (seconds)
+          <input type="number" name="interval" min="60" step="1" value="{{ device.mqtt_cfg.interval }}" required>
+        </label>
+        <p class="field-hint">How often to poll this device's location and publish to MQTT. Minimum 60 seconds.</p>
+
+        <button type="submit">Save</button>
+      </form>
+    </details>
+
     <details class="device-details">
       <summary title="This device's forwarding endpoints and poll schedule - see Edit to change them">Forwarding</summary>
       <div class="device-card-meta">

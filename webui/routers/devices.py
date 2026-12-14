@@ -2,11 +2,11 @@ import json
 import logging
 from datetime import datetime
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Form, Request
 
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
-from webui import demo_data, demo_mode, device_location_store, scheduler, staleness
+from webui import demo_data, demo_mode, device_location_store, mqtt_poller, scheduler, staleness
 from webui.auth_state import is_logged_in
 from webui.deps import run_blocking
 from webui.device_list_cache import device_list_cache
@@ -211,6 +211,9 @@ async def get_devices() -> list[dict]:
         # above (see staleness.compute_status's own docstring).
         alerts_cfg = {**staleness.default_staleness(), **staleness_cfg}
         alerts_status = staleness.compute_status(canonic_id, alerts_cfg)
+        # MQTT polling config - controls whether this device publishes to MQTT
+        from webui import mqtt_poller
+        mqtt_cfg = mqtt_poller.get_mqtt_poll_config(canonic_id)
         devices.append({
             "name": detail["name"],
             "canonic_id": canonic_id,
@@ -221,6 +224,7 @@ async def get_devices() -> list[dict]:
                 datetime.fromtimestamp(alerts_status["last_fix_time"]).strftime("%Y-%m-%d %H:%M:%S")
                 if alerts_status["last_fix_time"] else None
             ),
+            "mqtt_cfg": mqtt_cfg,
             # Lets webui/tracked_registrations.py's matching exclude phones
             # up front - a registered tracker's identity should never
             # legitimately collide with one, but there's no reason to risk
@@ -352,4 +356,37 @@ async def update_device_staleness(request: Request, canonic_id: str):
 
     latest_values_store.set_device_staleness(canonic_id, staleness_cfg)
 
+    return await devices_table(request)
+
+
+@router.post("/devices/{canonic_id}/mqtt-polling")
+async def update_device_mqtt_polling(
+    request: Request,
+    canonic_id: str,
+    enabled: bool = Form(False),
+    interval: int = Form(300),
+):
+    """Update MQTT polling configuration for a device.
+    
+    Args:
+        canonic_id: Device identifier
+        enabled: Whether to enable MQTT polling
+        interval: Polling interval in seconds (minimum 60)
+    """
+    if not is_logged_in() and not demo_mode.devices_placeholder_active():
+        return templates.TemplateResponse(request, "_not_signed_in.html", {})
+    
+    # Clamp interval to minimum 60 seconds
+    interval = max(60, interval)
+    
+    # Update the MQTT polling configuration
+    mqtt_poller.set_mqtt_poll_config(canonic_id, enabled, interval)
+    
+    # Start or stop polling based on the new config
+    if enabled:
+        mqtt_poller.start_mqtt_polling(canonic_id)
+    else:
+        mqtt_poller.stop_mqtt_polling(canonic_id)
+    
+    # Return the updated devices table
     return await devices_table(request)
