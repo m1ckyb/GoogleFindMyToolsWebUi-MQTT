@@ -35,7 +35,6 @@ _TEMPLATE_CONTEXT = {
 
 
 @router.get("/settings")
-@login_required
 async def settings_page(request: Request):
     return templates.TemplateResponse(request, "settings/forwarding.html", {
         "rows": await settings_service.rows(), **_TEMPLATE_CONTEXT,

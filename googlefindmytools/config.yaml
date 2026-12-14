@@ -1,5 +1,5 @@
 name: "Google Find My Tools WebUI+MQTT"
-version: "2026.12.7"
+version: "2026.12.8"
 slug: googlefindmytools
 description: "Google Find My Device tracker and phone ringer, with MQTT discovery for Home Assistant"
 url: "https://github.com/m1ckyb/GoogleFindMyToolsWebUi-MQTT"
