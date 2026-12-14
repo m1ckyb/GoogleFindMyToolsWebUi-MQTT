@@ -122,8 +122,13 @@ class IngressPrefixMiddleware:
             await self.app(scope, receive, send)
             return
 
-        # Makes url_for()/StaticFiles-generated URLs carry the prefix too.
-        scope["root_path"] = prefix
+        # Don't set root_path for static files - it breaks StaticFiles routing.
+        # Static file URLs are already rewritten in HTML responses by this
+        # middleware, so the browser sends the correct prefixed URLs. HA's
+        # ingress strips the prefix before forwarding, so the app receives
+        # the correct unprefixed path for file lookup.
+        if not scope.get("path", "").startswith("/static/"):
+            scope["root_path"] = prefix
 
         if scope["type"] == "websocket":
             await self.app(scope, receive, send)
